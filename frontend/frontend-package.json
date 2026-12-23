@@ -1,0 +1,6 @@
+{
+  "formatVersion": 1,
+  "name": "yingku-web",
+  "apiMin": "2.1.0",
+  "apiMaxExclusive": "3.0.0"
+}

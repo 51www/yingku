@@ -16,7 +16,7 @@
 
 ```text
 backend/         Go 后端（API、媒体代理、网盘/扫描/刮削增强）
-web/             前端（Vite + React 19 + TypeScript + ArtPlayer）
+frontend/        前端源码（Vite + React 19 + TypeScript + ArtPlayer）
 demo/            UI 视觉样张（静态页面，可直接打开）
 docs/            需求、UI 规范、里程碑、开发基线与进度
 scripts/ tests/  构建脚本与契约/部署测试

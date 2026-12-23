@@ -1,0 +1,71 @@
+{
+  "id": "/",
+  "name": "影库",
+  "short_name": "影库",
+  "description": "影库 — 私人影音媒体库",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b0c10",
+  "theme_color": "#0b0c10",
+  "icons": [
+    {
+      "src": "app-icon-192-v5.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "app-icon-512-v5.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "app-icon-512-maskable-v5.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "短视频",
+      "short_name": "短视频",
+      "url": "/shorts",
+      "icons": [
+        {
+          "src": "app-icon-192-v4.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "全部视频",
+      "short_name": "视频",
+      "url": "/list",
+      "icons": [
+        {
+          "src": "app-icon-192-v4.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "管理后台",
+      "short_name": "后台",
+      "url": "/admin/drives",
+      "icons": [
+        {
+          "src": "app-icon-192-v4.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

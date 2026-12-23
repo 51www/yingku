@@ -1,0 +1,92 @@
+.frontend-settings__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Rows reuse .admin-config-row so each theme keeps its own surface, but keep
+   their actions beside the name on narrow screens as well. */
+.admin-config-row.frontend-settings__item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 64px;
+}
+
+.frontend-settings__item .admin-config-row__copy > span,
+.frontend-settings__item .admin-config-row__copy p {
+  overflow-wrap: anywhere;
+}
+
+.frontend-settings__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.frontend-settings__actions .admin-btn,
+.frontend-settings__add .admin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.frontend-settings__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.frontend-settings__placeholder {
+  min-height: 64px;
+}
+
+.frontend-settings__detail {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.frontend-settings__add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 420px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.frontend-settings__add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.frontend-settings__message {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.frontend-settings__message.is-error {
+  color: var(--danger);
+}
+
+@media (max-width: 640px) {
+  .frontend-settings__add {
+    width: 100%;
+  }
+}

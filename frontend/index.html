@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" type="image/png" href="/app-icon-512-v4.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-v4.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="影库" />
+    <meta name="theme-color" content="#0b0c10" />
+    <meta name="description" content="影库 — 私人影音媒体库" />
+    <title>影库</title>
+    <!--
+      在 React 挂载前，从 localStorage 同步上次保存的主题，立刻设到 <html data-theme>，
+      并让浏览器栏颜色跟随主题，避免深浅主题闪烁。真实的服务端值会在 main.tsx 启动时异步对齐。
+    -->
+    <script>
+      (function () {
+        var theme = "dark";
+        try {
+          var t = localStorage.getItem("video-site:theme");
+          // 旧的浅色主题统一迁移为亮色。
+          if (t === "pink" || t === "sky") t = "light";
+          if (t === "light" || t === "dark") theme = t;
+        } catch (e) {}
+        document.documentElement.setAttribute("data-theme", theme);
+        var standalone =
+          navigator.standalone === true ||
+          (window.matchMedia &&
+            (window.matchMedia("(display-mode: standalone)").matches ||
+              window.matchMedia("(display-mode: fullscreen)").matches));
+        document.documentElement.setAttribute(
+          "data-display-mode",
+          standalone ? "standalone" : "browser"
+        );
+        // 与 src/lib/theme.ts 中的 THEME_COLORS 保持一致。
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#fff5f7" : "#0b0c10");
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

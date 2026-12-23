@@ -1,0 +1,592 @@
+.admin-page.telegram-page {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* This workspace follows its content, even inside the full-height route cache. */
+  flex: 0 0 auto;
+  align-content: start;
+  gap: 20px;
+}
+.tg-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tg-note,
+.tg-empty,
+.tg-connection-metrics {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.tg-note {
+  margin: 8px 0 0;
+}
+.tg-cancel-changes {
+  margin-left: auto;
+  color: var(--text-default);
+  font-size: 13px;
+  line-height: 1.65;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tg-cancel-changes:hover:not(:disabled) {
+    color: var(--text-strong);
+  }
+}
+.tg-cancel-changes:disabled {
+  opacity: 0.55;
+}
+.tg-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 20px;
+  align-items: stretch;
+}
+.tg-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  padding: 24px;
+  min-width: 0;
+}
+.tg-panel h3,
+.tg-setting-group h3 {
+  color: var(--text-strong);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  margin: 0;
+}
+.tg-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tg-panel h3 svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.tg-panel fieldset,
+.admin-telegram-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.admin-config-visual[hidden],
+.admin-telegram-settings[hidden],
+.tg-jobs[hidden] {
+  display: none;
+}
+.admin-telegram-settings {
+  min-width: 0;
+}
+/* Every Telegram setting is a settings-row card, up to three per line. */
+.tg-config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(240px, 30%), 1fr));
+  gap: 16px;
+}
+fieldset > .tg-config-grid {
+  margin-bottom: 24px;
+}
+.tg-setting-group .tg-config-grid {
+  margin-top: 16px;
+}
+/* Free-form values stack the label above a full-width input. */
+.tg-config-grid > .admin-config-row:not(.admin-config-row--inline) {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 10px;
+}
+.tg-config-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  /* A wide filled bar reads as a colour block; keep the card's own surface. */
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.tg-config-input::placeholder {
+  color: var(--text-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tg-config-input:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--text-strong) 38%, var(--border-default));
+  }
+}
+.tg-config-input:focus-visible {
+  border-color: var(--text-strong);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-strong) 12%, transparent);
+}
+.tg-config-number > input {
+  appearance: textfield;
+}
+.tg-config-number > input::-webkit-inner-spin-button,
+.tg-config-number > input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+/* Fits the widest option ("2160p") beside the chevron. */
+.tg-config-select--height {
+  width: 88px;
+}
+.admin-telegram-settings fieldset:disabled :is(.tg-config-input, .admin-config-number-field) {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+.tg-setting-group {
+  border-top: 1px solid var(--border-default);
+  padding-top: 20px;
+}
+.tg-setting-group + .tg-setting-group {
+  margin-top: 24px;
+}
+.tg-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
+  margin-top: 16px;
+}
+.tg-fields--thirds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tg-fields--thirds > label {
+  grid-template-rows: 1fr auto;
+}
+.tg-fields label,
+.tg-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  align-content: start;
+}
+.tg-fields input {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  padding: 9px 10px;
+  background: var(--bg-sunken);
+  color: inherit;
+  box-sizing: border-box;
+  font: inherit;
+}
+.tg-fields input:focus-visible,
+.tg-text-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tg-fields input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.tg-fields input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+/* Match the neighbouring text inputs. */
+.tg-fields .select-trigger {
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: inherit;
+}
+.tg-fields small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.tg-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.tg-actions a {
+  color: var(--text-default);
+  text-decoration: underline;
+  font-size: 13px;
+}
+.tg-panel-footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+.tg-service-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+.tg-service-card .tg-heading {
+  min-height: 36px;
+}
+.tg-status {
+  --status-color: var(--text-muted);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-sunken);
+}
+.tg-status.is-connected {
+  --status-color: var(--success);
+}
+.tg-status.is-error {
+  --status-color: var(--danger);
+}
+.tg-status:is(.is-error, .is-connected) {
+  border-color: color-mix(in srgb, var(--status-color) 20%, transparent);
+  background: color-mix(in srgb, var(--status-color) 7%, var(--bg-surface));
+}
+.tg-status > svg {
+  color: var(--status-color);
+}
+.tg-status strong {
+  font-size: var(--font-md);
+  font-weight: var(--weight-semibold);
+  color: color-mix(in srgb, var(--status-color) 76%, var(--text-strong));
+  overflow-wrap: anywhere;
+}
+.tg-status__meta {
+  min-width: 0;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg-connection-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.tg-connection-metrics > div {
+  display: flex;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tg-connection-metrics > div + div {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+.tg-connection-metrics dt {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.tg-connection-metrics dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-default);
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.tg-connection-metrics dd[title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg-text-link {
+  color: var(--text-default);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tg-cookie-dialog .admin-modal__footer {
+  flex-wrap: wrap;
+}
+.tg-cookie-dialog .admin-form__row,
+.tg-cookie-dialog :is(input, textarea) {
+  min-width: 0;
+}
+.tg-cookie-dialog .admin-form__row textarea {
+  min-height: 160px;
+  resize: vertical;
+}
+.tg-cookie-file {
+  margin-right: auto;
+}
+.tg-cookie-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tg-cookie-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+.tg-cookie-list li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+.tg-cookie-list strong {
+  color: var(--text-default);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.tg-error {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tg-jobs {
+  margin-top: 16px;
+}
+.tg-job {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--border-subtle);
+  padding: 16px 0;
+}
+.tg-job:last-child {
+  padding-bottom: 0;
+}
+.tg-job-source {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+.tg-job-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.tg-job-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tg-job-status {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  background: var(--bg-sunken);
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tg-job-status--completed {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 9%, var(--bg-surface));
+}
+.tg-job-status--failed {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--bg-surface));
+}
+.tg-job-status--active {
+  color: var(--info);
+  background: var(--info-soft);
+}
+.tg-job-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--font-md);
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg-job-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.tg-job-meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.tg-job-meta svg {
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+.tg-job-meta .tg-job-origin {
+  display: block;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+  color: var(--text-default);
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tg-job-meta .tg-job-retry {
+  color: var(--warning);
+}
+.tg-job-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  max-width: 480px;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+}
+.tg-job-progress progress {
+  min-width: 0;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--bg-active);
+  accent-color: var(--info);
+}
+.tg-job-progress progress::-webkit-progress-bar {
+  background: var(--bg-active);
+}
+.tg-job-progress progress::-webkit-progress-value {
+  background: var(--info);
+}
+.tg-job-progress progress::-moz-progress-bar {
+  background: var(--info);
+}
+.tg-job-error {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--font-sm);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tg-job-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tg-empty {
+  padding: 32px 0;
+  margin: 0;
+  text-align: center;
+}
+.tg-empty p {
+  margin: 0 0 6px;
+  color: var(--text-default);
+  font-size: 14px;
+}
+.tg-empty span {
+  font-size: 12px;
+}
+.tg-spin {
+  animation: spin 1s linear infinite;
+}
+@media (min-width: 1024px) {
+  .tg-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-4);
+  }
+  /* Align headings, statuses and metrics across both cards. */
+  .tg-service-card {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+}
+@media (max-width: 640px) {
+  .admin-page.telegram-page,
+  .tg-overview {
+    gap: 16px;
+  }
+  .tg-panel {
+    padding: 16px;
+  }
+  .tg-status {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+  .tg-fields {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .tg-config-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .tg-job {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .tg-job-source {
+    display: none;
+  }
+  .tg-job-head {
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .tg-job-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tg-job-meta {
+    gap: 4px 12px;
+  }
+  .tg-job-progress {
+    max-width: none;
+  }
+  .tg-job-actions {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-spin {
+    animation: none;
+  }
+}
