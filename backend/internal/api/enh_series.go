@@ -90,16 +90,16 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := enhTvDetailDTO{TMDBID: 0, Episodes: make([]enhTvEpisodeDTO, 0, len(dirVideos))}
 	title := seriesTitleFromDir(src.DirPath)
-	if meta != nil {
-		resp.Year = meta.Year
-		resp.Overview = meta.Overview
-		resp.VoteAverage = meta.VoteAverage
-		resp.PosterURL = enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath)
-		resp.BackdropURL = enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath)
-		if strings.TrimSpace(meta.TitleCN) != "" {
-			title = meta.TitleCN
+		if meta != nil {
+			resp.Year = meta.Year
+			resp.Overview = meta.Overview
+			resp.VoteAverage = meta.VoteAverage
+			resp.PosterURL = enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath)
+			resp.BackdropURL = enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath)
+			if meta.MediaType == "tv" && strings.TrimSpace(meta.TitleCN) != "" {
+				title = meta.TitleCN
+			}
 		}
-	}
 	resp.Title = title
 	if resp.PosterURL == "" && len(dirVideos) > 0 {
 		// dir fallback poster: use generated local thumbnail when metadata has none
@@ -148,6 +148,9 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 var reTitleNoise = regexp.MustCompile(`[（(【\\[][^）)\\]）]*(?:\\d+\\s*[集话]|1080|2160|4K|超清|高清|蓝光|中字|英语|国语|粤语|字幕)[^）)\\]）]*[）)】\\]]`)
 
 func seriesTitleFromDir(dirPath string) string {
+	if title, _, _ := enh.ShowTitleFromDir(dirPath); strings.TrimSpace(title) != "" {
+		return title
+	}
 	segments := strings.Split(strings.Trim(dirPath, "/"), "/")
 	if len(segments) == 0 {
 		return "未命名剧集"

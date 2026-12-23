@@ -127,10 +127,7 @@ func (s *Scraper) ScrapeVideo(ctx context.Context, src catalog.EnhVideoSource) S
 	if fileName == "" {
 		fileName = src.Title
 	}
-	parsed := ParseFileName(fileName)
-	if parsed.Query == "" {
-		parsed.Query = strings.TrimSpace(src.Title)
-	}
+	parsed := ParseVideoSource(fileName, src.Title, src.DirPath)
 	candidates, searchErrs := s.searchCandidates(ctx, parsed)
 	if len(candidates) == 0 {
 		meta := &catalog.EnhMediaMeta{

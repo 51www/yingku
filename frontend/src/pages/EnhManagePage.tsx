@@ -91,11 +91,12 @@ export default function EnhManagePage() {
     }
   }
 
-  async function runScrape() {
+  async function runScrape(scope: "pending" | "all" = "pending") {
     setBusy(true);
     try {
-      const res = await scrapeEnhBatch("pending");
-      setMessage(`刮削完成：匹配 ${res.matched} · 待确认 ${res.pending} · 失败 ${res.failed}`);
+      const res = await scrapeEnhBatch(scope, 200);
+      const prefix = scope === "all" ? "重新刮削完成" : "刮削完成";
+      setMessage(`${prefix}：匹配 ${res.matched} · 待确认 ${res.pending} · 失败 ${res.failed}`);
       await loadPending();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "刮削失败");
@@ -135,9 +136,14 @@ export default function EnhManagePage() {
             <h1>设置与整理</h1>
             <p>个人影库 · 只保留必要的管理项</p>
           </div>
-          <button type="button" className="enh-btn enh-btn--primary" disabled={busy} onClick={() => void runScrape()}>
-            {busy ? "处理中…" : "刮削待整理"}
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="enh-btn enh-btn--ghost" disabled={busy} onClick={() => void runScrape("all")}>
+              {busy ? "处理中…" : "重新刮削全部"}
+            </button>
+            <button type="button" className="enh-btn enh-btn--primary" disabled={busy} onClick={() => void runScrape("pending")}>
+              {busy ? "处理中…" : "刮削待整理"}
+            </button>
+          </div>
         </div>
 
         {message && <div className="enh-error">{message}</div>}

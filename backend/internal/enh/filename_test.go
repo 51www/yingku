@@ -24,3 +24,57 @@ func TestParseFileName(t *testing.T) {
 		})
 	}
 }
+
+func TestParseVideoSourceUsesShowFolderName(t *testing.T) {
+	cases := []struct {
+		name     string
+		fileName string
+		dirPath  string
+		want     ParsedName
+	}{
+		{
+			"episode title falls back to folder show name",
+			"02.丹凤朝阳.mp4",
+			"纪录片/知乎 推荐的13部神级纪录片/10.大明宫",
+			ParsedName{Query: "大明宫", Season: 1, Episode: 2, IsTV: true},
+		},
+		{
+			"season folder parent becomes show name",
+			"地球脉动.S02E03.mkv",
+			"电视剧/地球脉动/第二季",
+			ParsedName{Query: "地球脉动", Season: 2, Episode: 3, IsTV: true},
+		},
+		{
+			"season suffix in show folder",
+			"03.日月当空.mp4",
+			"电视剧/地球脉动 第二季",
+			ParsedName{Query: "地球脉动", Season: 2, Episode: 3, IsTV: true},
+		},
+		{
+			"english season folder",
+			"01.开端.mp4",
+			"电视剧/地球脉动/Season 2",
+			ParsedName{Query: "地球脉动", Season: 2, Episode: 1, IsTV: true},
+		},
+		{
+			"file with show name keeps its own year",
+			"地球脉动.2006.S01E01.mkv",
+			"电视剧/地球脉动",
+			ParsedName{Query: "地球脉动", Year: 2006, Season: 1, Episode: 1, IsTV: true},
+		},
+		{
+			"movie keeps file title",
+			"Interstellar.2014.1080p.mkv",
+			"电影/星际穿越",
+			ParsedName{Query: "Interstellar", Year: 2014},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ParseVideoSource(tc.fileName, tc.fileName, tc.dirPath)
+			if got != tc.want {
+				t.Fatalf("ParseVideoSource(%q, %q) = %+v, want %+v", tc.fileName, tc.dirPath, got, tc.want)
+			}
+		})
+	}
+}
