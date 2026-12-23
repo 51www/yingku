@@ -119,6 +119,7 @@ export type EnhWallParams = {
   page?: number;
   size?: number;
   type?: string;
+  genre?: string;
   sort?: string;
   q?: string;
 };
@@ -147,6 +148,7 @@ export function fetchEnhWall(params: EnhWallParams): Promise<EnhWallResponse> {
   if (params.page) query.set("page", String(params.page));
   if (params.size) query.set("size", String(params.size));
   if (params.type) query.set("type", params.type);
+  if (params.genre) query.set("genre", params.genre);
   if (params.sort) query.set("sort", params.sort);
   if (params.q) query.set("q", params.q);
   const suffix = query.toString() ? "?" + query.toString() : "";

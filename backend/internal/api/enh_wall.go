@@ -92,7 +92,7 @@ func (s *Server) handleEnhWall(w http.ResponseWriter, r *http.Request) {
 }
 
 func catalogEnhWallParams(q url.Values) catalog.EnhWallParams {
-	params := catalog.EnhWallParams{Page: 1, Size: 50, Type: q.Get("type"), Sort: q.Get("sort"), Query: q.Get("q")}
+	params := catalog.EnhWallParams{Page: 1, Size: 50, Type: q.Get("type"), Genre: q.Get("genre"), Sort: q.Get("sort"), Query: q.Get("q")}
 	if raw := strings.TrimSpace(q.Get("page")); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
 			params.Page = n

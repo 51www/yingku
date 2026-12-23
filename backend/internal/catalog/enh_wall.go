@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -30,12 +31,14 @@ type EnhWallItem struct {
 	PublishedAt  int64
 	DirPath      string
 	Pending      bool
+	Genres       []string
 }
 
 type EnhWallParams struct {
 	Page  int
 	Size  int
 	Type  string
+	Genre string
 	Sort  string
 	Query string
 }
@@ -128,7 +131,7 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 		       COALESCE(m.vote_average, 0), COALESCE(m.year, 0),
 		       COALESCE(m.season, 0), COALESCE(m.episode, 0),
 		       COALESCE(m.match_status, 'pending'), COALESCE(m.match_score, 0),
-		       COALESCE(m.locked, 0), COALESCE(v.published_at, 0)
+		       COALESCE(m.locked, 0), COALESCE(v.published_at, 0), COALESCE(m.genres, '[]')
 		  FROM videos v LEFT JOIN enh_media_meta m ON m.video_id = v.id
 		 WHERE `+strings.Join(where, " AND "), args...)
 	if err != nil {
@@ -138,14 +141,16 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 	for rows.Next() {
 		var r enhWallRow
 		var locked int
+		var genresJSON string
 		if err := rows.Scan(&r.VideoID, &r.VideoTitle, &r.FileName, &r.DriveID, &r.DirPath,
 			&r.MediaType, &r.TMDBID, &r.TitleCN, &r.TitleOrigRaw, &r.Overview, &r.PosterPath, &r.BackdropPath,
-			&r.VoteAverage, &r.Year, &r.Season, &r.Episode, &r.MatchStatus, &r.MatchScore, &locked, &r.PublishedAt); err != nil {
+			&r.VoteAverage, &r.Year, &r.Season, &r.Episode, &r.MatchStatus, &r.MatchScore, &locked, &r.PublishedAt, &genresJSON); err != nil {
 			rows.Close()
 			return nil, 0, fmt.Errorf("catalog: scan enh wall rows: %w", err)
 		}
 		r.Locked = locked != 0
 		r.Pending = wallRowPending(r)
+		r.Genres = parseWallGenres(genresJSON)
 		allRows = append(allRows, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -219,12 +224,16 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 				VoteAverage: r.VoteAverage, Year: r.Year, Season: r.Season, Episode: r.Episode,
 				EpisodeCount: 1, MatchStatus: r.MatchStatus, MatchScore: r.MatchScore,
 				Locked: r.Locked, PublishedAt: r.PublishedAt, DirPath: r.DirPath, Pending: r.Pending,
+				Genres: r.Genres,
 			}
 			groups[key] = g
 			order = append(order, key)
 		} else {
 			g.EpisodeCount++
 			g.Pending = g.Pending || r.Pending
+			if len(g.Genres) == 0 && len(r.Genres) > 0 {
+				g.Genres = r.Genres
+			}
 			if betterRep(r, g) {
 				g.VideoID = r.VideoID
 				g.VideoTitle = r.VideoTitle
@@ -249,6 +258,9 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 				if r.Year > 0 {
 					g.Year = r.Year
 				}
+				if len(r.Genres) > 0 {
+					g.Genres = r.Genres
+				}
 				g.Season = r.Season
 				g.Episode = r.Episode
 				g.MatchStatus = r.MatchStatus
@@ -261,6 +273,7 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 	}
 
 	filterType := strings.ToLower(strings.TrimSpace(p.Type))
+	filterGenre := canonicalWallGenre(p.Genre)
 	items := make([]EnhWallItem, 0, len(groups))
 	for _, key := range order {
 		g := groups[key]
@@ -277,6 +290,9 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 			if !g.Pending {
 				continue
 			}
+		}
+		if filterGenre != "" && !enhWallMatchesGenre(g, filterGenre) {
+			continue
 		}
 		items = append(items, *g)
 	}
@@ -320,4 +336,90 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 		end = total
 	}
 	return items[start:end], total, nil
+}
+
+func parseWallGenres(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "[]" {
+		return nil
+	}
+	var genres []string
+	if err := json.Unmarshal([]byte(raw), &genres); err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(genres))
+	for _, g := range genres {
+		if s := strings.TrimSpace(g); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+var wallGenreKeywords = []struct {
+	Key      string
+	Keywords []string
+}{
+	{"documentary", []string{"纪录", "纪录片", "记录片", "documentary"}},
+	{"animation", []string{"动画", "动漫", "animation", "anime"}},
+	{"variety", []string{"综艺", "真人秀", "脱口秀", "reality", "talk show", "variety"}},
+	{"scifi", []string{"科幻", "奇幻", "sci-fi", "scifi", "science fiction", "fantasy"}},
+	{"comedy", []string{"喜剧", "comedy"}},
+	{"action", []string{"动作", "冒险", "action", "adventure"}},
+	{"romance", []string{"爱情", "恋爱", "romance"}},
+	{"mystery", []string{"悬疑", "惊悚", "神秘", "mystery", "thriller", "suspense"}},
+	{"crime", []string{"犯罪", "警匪", "crime"}},
+	{"horror", []string{"恐怖", "horror"}},
+	{"drama", []string{"剧情", "肥皂剧", "drama", "soap"}},
+	{"family", []string{"家庭", "儿童", "family", "kids"}},
+	{"war", []string{"战争", "历史", "政治", "war", "history", "politics"}},
+	{"music", []string{"音乐", "歌舞", "music", "musical"}},
+}
+
+func canonicalWallGenre(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if value == "" {
+		return ""
+	}
+	for _, entry := range wallGenreKeywords {
+		for _, keyword := range entry.Keywords {
+			if value == keyword || strings.Contains(value, keyword) {
+				return entry.Key
+			}
+		}
+	}
+	return value
+}
+
+func wallMatchGenreKeyword(text, want string) bool {
+	text = strings.ToLower(strings.TrimSpace(text))
+	for _, entry := range wallGenreKeywords {
+		if entry.Key != want {
+			continue
+		}
+		for _, keyword := range entry.Keywords {
+			if strings.Contains(text, keyword) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func enhWallMatchesGenre(item *EnhWallItem, want string) bool {
+	if item == nil || want == "" {
+		return true
+	}
+	for _, genre := range item.Genres {
+		if wallMatchGenreKeyword(genre, want) {
+			return true
+		}
+	}
+	if len(item.Genres) == 0 {
+		// Older metadata rows may predate genre persistence; infer the broad
+		// categories from title/overview/folder text when possible.
+		text := strings.Join([]string{item.TitleCN, item.Overview, item.FileName, item.DirPath}, " ")
+		return wallMatchGenreKeyword(text, want)
+	}
+	return false
 }

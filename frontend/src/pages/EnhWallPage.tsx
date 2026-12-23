@@ -3,11 +3,28 @@ import { Link } from "react-router";
 import { fetchEnhContinue, fetchEnhStatus, fetchEnhWall, type EnhContinueItem, type EnhWallItem } from "@/lib/enhApi";
 import "@/styles/enh-wall.css";
 
-const FILTERS: Array<{ value: string; label: string }> = [
+const FILTERS: Array<{ value: string; label: string; isGenre?: boolean }> = [
   { value: "all", label: "全部" },
   { value: "movie", label: "电影" },
   { value: "tv", label: "剧集" },
+  { value: "documentary", label: "纪录片", isGenre: true },
+  { value: "animation", label: "动画", isGenre: true },
+  { value: "variety", label: "综艺", isGenre: true },
   { value: "pending", label: "未匹配" },
+];
+const GENRES: Array<{ value: string; label: string }> = [
+  { value: "", label: "题材不限" },
+  { value: "scifi", label: "科幻 / 奇幻" },
+  { value: "drama", label: "剧情" },
+  { value: "comedy", label: "喜剧" },
+  { value: "action", label: "动作 / 冒险" },
+  { value: "romance", label: "爱情" },
+  { value: "mystery", label: "悬疑 / 惊悚" },
+  { value: "crime", label: "犯罪" },
+  { value: "horror", label: "恐怖" },
+  { value: "family", label: "家庭 / 儿童" },
+  { value: "war", label: "历史 / 战争" },
+  { value: "music", label: "音乐 / 歌舞" },
 ];
 
 const SORTS: Array<{ value: string; label: string }> = [
@@ -39,6 +56,7 @@ export default function EnhWallPage() {
   const [total, setTotal] = useState(0);
   const [continueItems, setContinueItems] = useState<EnhContinueItem[]>([]);
   const [filter, setFilter] = useState("all");
+  const [genre, setGenre] = useState("");
   const [sort, setSort] = useState("recent");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -68,7 +86,10 @@ export default function EnhWallPage() {
     setLoading(true);
     setError(null);
     void fetchEnhContinue().then((list) => { if (active) setContinueItems(list); }).catch(() => undefined);
-    fetchEnhWall({ page, size: 50, type: filter, sort, q: query.trim() || undefined })
+    const activeFilter = FILTERS.find((item) => item.value === filter);
+    const requestType = activeFilter?.isGenre ? "all" : filter;
+    const requestGenre = activeFilter?.isGenre ? activeFilter.value : genre;
+    fetchEnhWall({ page, size: 50, type: requestType, genre: requestGenre || undefined, sort, q: query.trim() || undefined })
       .then((res) => {
         if (!active) return;
         setItems(res.items);
@@ -83,7 +104,7 @@ export default function EnhWallPage() {
     return () => {
       active = false;
     };
-  }, [enabled, page, filter, sort, query]);
+  }, [enabled, page, filter, genre, sort, query]);
 
   const hero = useMemo(() => items[0] ?? null, [items]);
   const heroBackdrop = hero ? (hero.backdropUrl || hero.posterUrl || hero.thumbUrl || "") : "";
@@ -177,12 +198,28 @@ export default function EnhWallPage() {
                 type="button"
                 className={`enh-chip${filter === item.value ? " is-active" : ""}`}
                 aria-pressed={filter === item.value}
-                onClick={() => { setFilter(item.value); setPage(1); }}
+                onClick={() => { setFilter(item.value); setGenre(""); setPage(1); }}
               >
                 {item.label}
               </button>
             ))}
           </div>
+          <select
+            className="enh-select"
+            aria-label="题材筛选"
+            value={genre}
+            onChange={(event) => {
+              const value = event.target.value;
+              const active = FILTERS.find((item) => item.value === filter);
+              if (active?.isGenre) setFilter("all");
+              setGenre(value);
+              setPage(1);
+            }}
+          >
+            {GENRES.map((item) => (
+              <option key={item.value} value={item.value}>{item.label}</option>
+            ))}
+          </select>
           <select
             className="enh-select"
             aria-label="排序"

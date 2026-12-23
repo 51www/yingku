@@ -57,3 +57,26 @@ func TestEnhMediaMetaLockedRowsSurviveAutoUpsert(t *testing.T) {
 		t.Fatal("missing row should return sql.ErrNoRows")
 	}
 }
+
+func TestEnhWallGenreMatching(t *testing.T) {
+	cases := []struct {
+		item EnhWallItem
+		want string
+		ok   bool
+	}{
+		{EnhWallItem{Genres: []string{"纪录"}}, "documentary", true},
+		{EnhWallItem{Genres: []string{"纪录片"}}, "documentary", true},
+		{EnhWallItem{Genres: []string{"Documentary"}}, "documentary", true},
+		{EnhWallItem{Genres: []string{"动画", "喜剧", "Sci-Fi & Fantasy"}}, "animation", true},
+		{EnhWallItem{Genres: []string{"动画", "喜剧", "Sci-Fi & Fantasy"}}, "scifi", true},
+		{EnhWallItem{Genres: []string{"动作冒险"}}, "action", true},
+		{EnhWallItem{Genres: []string{"真人秀"}}, "variety", true},
+		{EnhWallItem{Genres: []string{"剧情"}}, "documentary", false},
+		{EnhWallItem{Overview: "本片是一部纪录片", FileName: "软体动物.mkv"}, "documentary", true},
+	}
+	for _, tc := range cases {
+		if got := enhWallMatchesGenre(&tc.item, canonicalWallGenre(tc.want)); got != tc.ok {
+			t.Fatalf("genre %q for %+v = %v, want %v", tc.want, tc.item, got, tc.ok)
+		}
+	}
+}

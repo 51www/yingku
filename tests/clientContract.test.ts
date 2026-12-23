@@ -309,7 +309,7 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await enh.media("v1");
   await enh.putSkip("v1", { introEnd: 80, outroStart: 2600, applySeason: true });
   await enh.putProgress("v1", { positionS: 120, durationS: 2700 });
-  await enh.wall({ page: 1, size: 12, type: "all", sort: "recent" });
+  await enh.wall({ page: 1, size: 12, type: "all", genre: "documentary", sort: "recent" });
   await enh.getSettings();
   await enh.updateSettings({ tmdbLanguage: "zh-CN", danmakuDefaultOn: true });
   await enh.listPending();
