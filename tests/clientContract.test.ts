@@ -287,6 +287,9 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await settings.preview();
   await enh.status();
   await enh.continueWatching();
+  await enh.history();
+  await enh.deleteHistory("v1");
+  await enh.clearHistory();
   await enh.tv(90228);
   await enh.series("v1");
   await enh.searchDanmaku("Dune");

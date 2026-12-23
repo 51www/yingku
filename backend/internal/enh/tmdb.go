@@ -360,3 +360,27 @@ func TMDBImageURL(base, size, path string) string {
 	}
 	return base + "/" + size + "/" + strings.TrimLeft(path, "/")
 }
+
+type tmdbFindRaw struct {
+	MovieResults []tmdbMovieSearchRaw `json:"movie_results"`
+	TVResults    []tmdbTVSearchRaw    `json:"tv_results"`
+}
+
+// FindByIMDB looks up TMDB candidates by an IMDb id (tt...).
+func (c *TMDBClient) FindByIMDB(ctx context.Context, imdbID string) ([]TMDBCandidate, error) {
+	params := url.Values{}
+	params.Set("external_source", "imdb_id")
+	params.Set("language", c.language)
+	var raw tmdbFindRaw
+	if err := c.doJSON(ctx, "/3/find/"+url.PathEscape(strings.TrimSpace(imdbID)), params, &raw); err != nil {
+		return nil, fmt.Errorf("tmdb: find by imdb: %w", err)
+	}
+	out := make([]TMDBCandidate, 0, len(raw.MovieResults)+len(raw.TVResults))
+	for _, item := range raw.MovieResults {
+		out = append(out, TMDBCandidate{TMDBID: item.ID, MediaType: "movie", Title: item.Title, OriginalTitle: item.OriginalTitle, Year: yearFromDate(item.ReleaseDate), Overview: item.Overview, PosterPath: item.PosterPath, BackdropPath: item.BackdropPath, VoteAverage: item.VoteAverage, Popularity: item.Popularity})
+	}
+	for _, item := range raw.TVResults {
+		out = append(out, TMDBCandidate{TMDBID: item.ID, MediaType: "tv", Title: item.Name, OriginalTitle: item.OriginalName, Year: yearFromDate(item.FirstAirDate), Overview: item.Overview, PosterPath: item.PosterPath, BackdropPath: item.BackdropPath, VoteAverage: item.VoteAverage, Popularity: item.Popularity})
+	}
+	return out, nil
+}

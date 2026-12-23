@@ -142,7 +142,27 @@ func (s *Server) handleEnhTMDBFrontSearch(w http.ResponseWriter, r *http.Request
 	if kind == "" || kind == "both" {
 		kind = "both"
 	}
-	if kind == "both" || kind == "movie" {
+	if numericID, err := strconv.Atoi(query); err == nil && numericID > 0 {
+		if kind == "movie" || kind == "both" {
+			if details, err := client.MovieDetails(r.Context(), numericID); err == nil && details.TMDBID > 0 {
+				candidates = append(candidates, enh.TMDBCandidate{TMDBID: details.TMDBID, MediaType: "movie", Title: details.Title, OriginalTitle: details.OriginalTitle, Year: details.Year, Overview: details.Overview, PosterPath: details.PosterPath, BackdropPath: details.BackdropPath, VoteAverage: details.VoteAverage})
+			}
+		}
+		if kind == "tv" || (kind == "both" && len(candidates) == 0) {
+			if details, err := client.TVDetails(r.Context(), numericID); err == nil && details.TMDBID > 0 {
+				candidates = append(candidates, enh.TMDBCandidate{TMDBID: details.TMDBID, MediaType: "tv", Title: details.Title, OriginalTitle: details.OriginalTitle, Year: details.Year, Overview: details.Overview, PosterPath: details.PosterPath, BackdropPath: details.BackdropPath, VoteAverage: details.VoteAverage})
+			}
+		}
+	} else if strings.HasPrefix(strings.ToLower(query), "tt") {
+		if found, err := client.FindByIMDB(r.Context(), query); err == nil {
+			for _, c := range found {
+				if kind == "both" || kind == c.MediaType {
+					candidates = append(candidates, c)
+				}
+			}
+		}
+	}
+	if len(candidates) == 0 && (kind == "both" || kind == "movie") {
 		items, err := client.SearchMovie(r.Context(), query, year)
 		if err != nil {
 			writeServiceUnavailable(w, r, "search tmdb movies", err)
@@ -150,7 +170,7 @@ func (s *Server) handleEnhTMDBFrontSearch(w http.ResponseWriter, r *http.Request
 		}
 		candidates = append(candidates, items...)
 	}
-	if kind == "both" || kind == "tv" {
+	if len(candidates) == 0 && (kind == "both" || kind == "tv") {
 		items, err := client.SearchTV(r.Context(), query, year)
 		if err != nil {
 			writeServiceUnavailable(w, r, "search tmdb tv", err)
