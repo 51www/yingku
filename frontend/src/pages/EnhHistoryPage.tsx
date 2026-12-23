@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { clearEnhHistory, deleteEnhHistory, fetchEnhHistory, type EnhContinueItem } from "@/lib/enhApi";
+import placeholderPoster from "@/assets/placeholder-poster.svg";
 import "@/styles/enh-wall.css";
 
 function formatClock(seconds: number): string {
@@ -82,12 +83,11 @@ export default function EnhHistoryPage() {
               return (
                 <div className="enh-history-row" key={item.videoId}>
                   <Link className="enh-history-thumb" to={`/wall/play/${encodeURIComponent(item.videoId)}`}>
-                    <span className="enh-history-fallback">{item.title?.trim().slice(0, 1) || "影"}</span>
                     <img
-                      src={item.backdropUrl || item.posterUrl || `/p/thumb/${encodeURIComponent(item.videoId)}`}
+                      src={item.backdropUrl || item.posterUrl || placeholderPoster}
                       alt=""
                       loading="lazy"
-                      onError={(event) => { event.currentTarget.style.display = "none"; }}
+                      onError={(event) => { event.currentTarget.src = placeholderPoster; }}
                     />
                     <span className="enh-history-progress"><i style={{ width: `${pct}%` }} /></span>
                   </Link>

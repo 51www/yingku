@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { fetchEnhContinue, fetchEnhStatus, fetchEnhWall, type EnhContinueItem, type EnhWallItem } from "@/lib/enhApi";
+import placeholderPoster from "@/assets/placeholder-poster.svg";
+import { cleanRawTitle } from "@/lib/title";
 import "@/styles/enh-wall.css";
 
 const FILTERS: Array<{ value: string; label: string; isGenre?: boolean }> = [
@@ -27,27 +29,12 @@ const GENRES: Array<{ value: string; label: string }> = [
   { value: "music", label: "音乐 / 歌舞" },
 ];
 
-const SORTS: Array<{ value: string; label: string }> = [
-  { value: "recent", label: "最近添加" },
-  { value: "score", label: "评分最高" },
-  { value: "year", label: "年份最新" },
-  { value: "title", label: "标题排序" },
-];
-
 function cardTitle(item: EnhWallItem): string {
-  return item.title || item.originalTitle || item.fileName || "未匹配文件";
+  return cleanRawTitle(item.title || item.originalTitle || item.fileName) || "未匹配文件";
 }
 
 function cardPoster(item: EnhWallItem): string {
   return item.posterUrl || item.thumbUrl || "";
-}
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <div className="enh-placeholder" aria-hidden="true">
-      <span>{title.trim().slice(0, 1) || "?"}</span>
-    </div>
-  );
 }
 
 export default function EnhWallPage() {
@@ -57,7 +44,6 @@ export default function EnhWallPage() {
   const [continueItems, setContinueItems] = useState<EnhContinueItem[]>([]);
   const [filter, setFilter] = useState("all");
   const [genre, setGenre] = useState("");
-  const [sort, setSort] = useState("recent");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -89,7 +75,7 @@ export default function EnhWallPage() {
     const activeFilter = FILTERS.find((item) => item.value === filter);
     const requestType = activeFilter?.isGenre ? "all" : filter;
     const requestGenre = activeFilter?.isGenre ? activeFilter.value : genre;
-    fetchEnhWall({ page, size: 50, type: requestType, genre: requestGenre || undefined, sort, q: query.trim() || undefined })
+    fetchEnhWall({ page, size: 50, type: requestType, genre: requestGenre || undefined, q: query.trim() || undefined })
       .then((res) => {
         if (!active) return;
         setItems(res.items);
@@ -104,10 +90,7 @@ export default function EnhWallPage() {
     return () => {
       active = false;
     };
-  }, [enabled, page, filter, genre, sort, query]);
-
-  const hero = useMemo(() => items[0] ?? null, [items]);
-  const heroBackdrop = hero ? (hero.backdropUrl || hero.posterUrl || hero.thumbUrl || "") : "";
+  }, [enabled, page, filter, genre, query]);
 
   if (enabled === null) {
     return <div className="enh-page enh-state">正在打开影库…</div>;
@@ -123,47 +106,7 @@ export default function EnhWallPage() {
 
   return (
     <div className="enh-page">
-      {hero && (
-        <section className="enh-hero">
-          <div
-            className="enh-hero__bg"
-            style={{ backgroundImage: heroBackdrop ? `url("${heroBackdrop}")` : undefined }}
-          />
-          <div className="enh-hero__inner">
-            <div className="enh-hero__kicker">{hero.mediaType === "tv" ? "本周精选 · 剧集" : "本周精选 · 电影"}</div>
-            <h1>{cardTitle(hero)}</h1>
-            <div className="enh-hero__meta">
-              {hero.voteAverage > 0 && <span className="enh-score">★ {hero.voteAverage.toFixed(1)}</span>}
-              {hero.year > 0 && <span>{hero.year}</span>}
-              {hero.mediaType !== "unknown" && <span>{hero.mediaType === "tv" ? "剧集" : "电影"}</span>}
-              {hero.mediaType === "tv" && hero.season > 0 && (
-                <span>S0{hero.season}E{String(hero.episode || 0).padStart(2, "0")}</span>
-              )}
-            </div>
-            {hero.overview && <p className="enh-hero__overview">{hero.overview}</p>}
-            <div className="enh-hero__actions">
-              <Link
-                className="enh-btn enh-btn--primary"
-                to={hero.mediaType === "tv"
-                  ? (hero.tmdbId > 0 ? `/wall/tv/${hero.tmdbId}` : `/wall/series/${encodeURIComponent(hero.videoId)}`)
-                  : `/wall/play/${encodeURIComponent(hero.videoId)}`}
-              >
-                {hero.mediaType === "tv" ? "查看选集" : "立即播放"}
-              </Link>
-              <Link
-                className="enh-btn enh-btn--ghost"
-                to={hero.mediaType === "tv"
-                  ? (hero.tmdbId > 0 ? `/wall/tv/${hero.tmdbId}` : `/wall/series/${encodeURIComponent(hero.videoId)}`)
-                  : `/wall/play/${encodeURIComponent(hero.videoId)}`}
-              >
-                查看详情
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <div className="enh-body">
+      <div className="enh-body enh-wall-body">
         {continueItems.length > 0 && (
           <section className="enh-continue">
             <h2>继续观看</h2>
@@ -171,12 +114,11 @@ export default function EnhWallPage() {
               {continueItems.map((item) => (
                 <Link className="enh-cw-card" key={item.videoId} to={`/wall/play/${encodeURIComponent(item.videoId)}`}>
                   <div className="enh-cw-card__thumb">
-                    <span className="enh-cw-card__fallback">{item.title?.trim().slice(0, 1) || "影"}</span>
                     <img
-                      src={item.backdropUrl || item.posterUrl || `/p/thumb/${encodeURIComponent(item.videoId)}`}
+                      src={item.backdropUrl || item.posterUrl || placeholderPoster}
                       alt=""
                       loading="lazy"
-                      onError={(event) => { event.currentTarget.style.display = "none"; }}
+                      onError={(event) => { event.currentTarget.src = placeholderPoster; }}
                     />
                     <span className="enh-cw-card__ep">
                       {item.mediaType === "tv" && item.season > 0 ? `S${String(item.season).padStart(2, "0")}E${String(item.episode || 0).padStart(2, "0")}` : "电影"}
@@ -220,16 +162,6 @@ export default function EnhWallPage() {
               <option key={item.value} value={item.value}>{item.label}</option>
             ))}
           </select>
-          <select
-            className="enh-select"
-            aria-label="排序"
-            value={sort}
-            onChange={(event) => { setSort(event.target.value); setPage(1); }}
-          >
-            {SORTS.map((item) => (
-              <option key={item.value} value={item.value}>{item.label}</option>
-            ))}
-          </select>
           <input
             className="enh-input"
             type="search"
@@ -240,7 +172,6 @@ export default function EnhWallPage() {
           />
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/folders">文件目录</Link>
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/discover">发现</Link>
-          <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/follow">追更</Link>
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/search">资源搜索</Link>
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/history">观看历史</Link>
           <span className="enh-count">共 {total} 部</span>
@@ -264,16 +195,12 @@ export default function EnhWallPage() {
               return (
                 <Link className="enh-card" key={item.videoId} to={href}>
                   <div className="enh-card__poster">
-                    {poster ? (
-                      <img
-                        src={poster}
-                        alt=""
-                        loading="lazy"
-                        onError={(event) => { event.currentTarget.style.display = "none"; }}
-                      />
-                    ) : (
-                      <Placeholder title={title} />
-                    )}
+                    <img
+                      src={poster || placeholderPoster}
+                      alt=""
+                      loading="lazy"
+                      onError={(event) => { event.currentTarget.src = placeholderPoster; }}
+                    />
                     <span className="enh-card__type">{item.mediaType === "tv" ? "剧集" : item.mediaType === "movie" ? "电影" : "待匹配"}</span>
                     {item.voteAverage > 0 && <span className="enh-card__score">★ {item.voteAverage.toFixed(1)}</span>}
                     <div className="enh-card__shade">

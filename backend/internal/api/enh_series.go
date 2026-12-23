@@ -96,7 +96,7 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 			resp.VoteAverage = meta.VoteAverage
 			resp.PosterURL = enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath)
 			resp.BackdropURL = enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath)
-			if meta.MediaType == "tv" && strings.TrimSpace(meta.TitleCN) != "" {
+			if strings.TrimSpace(meta.TitleCN) != "" && (meta.MediaType == "tv" || len(dirVideos) <= 1) {
 				title = meta.TitleCN
 			}
 		}

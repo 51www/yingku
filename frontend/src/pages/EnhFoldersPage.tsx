@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fetchEnhFolders, fetchEnhStatus, type EnhFolderFile, type EnhFolderResponse } from "@/lib/enhApi";
+import placeholderPoster from "@/assets/placeholder-poster.svg";
+import { cleanRawTitle } from "@/lib/title";
 import "@/styles/enh-wall.css";
 
 function formatSize(bytes: number): string {
@@ -20,7 +22,7 @@ function fileTarget(file: EnhFolderFile): string {
 }
 
 function fileTitle(file: EnhFolderFile): string {
-  return (file.titleCn || file.title || file.fileName || "未命名视频").trim();
+  return cleanRawTitle(file.titleCn || file.title || file.fileName) || "未命名视频";
 }
 
 function fileTypeLabel(file: EnhFolderFile): string {
@@ -228,22 +230,19 @@ export default function EnhFoldersPage() {
                     return (
                       <Link className="enh-file-card" key={file.videoId} to={fileTarget(file)}>
                         <span className="enh-file-thumb">
-                          <span className="enh-file-fallback">{title.slice(0, 1) || "影"}</span>
-                          {(file.thumbUrl || file.posterUrl) && (
-                            <img
-                              src={file.thumbUrl || file.posterUrl}
-                              alt=""
-                              loading="lazy"
-                              onError={(event) => {
-                                const img = event.currentTarget;
-                                if (file.posterUrl && img.getAttribute("src") !== file.posterUrl) {
-                                  img.src = file.posterUrl;
-                                } else {
-                                  img.style.display = "none";
-                                }
-                              }}
-                            />
-                          )}
+                          <img
+                            src={file.thumbUrl || file.posterUrl || placeholderPoster}
+                            alt=""
+                            loading="lazy"
+                            onError={(event) => {
+                              const img = event.currentTarget;
+                              if (file.posterUrl && img.getAttribute("src") !== file.posterUrl) {
+                                img.src = file.posterUrl;
+                              } else {
+                                img.src = placeholderPoster;
+                              }
+                            }}
+                          />
                           <span className="enh-file-type">{fileTypeLabel(file)}</span>
                         </span>
                         <span className="enh-file-main">

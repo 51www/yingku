@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	reShowOrderPrefix = regexp.MustCompile("^\\s*0*\\d{1,2}\\s*(?:[.、_:：-]\\s*|\\s+)")
+	reShowOrderPrefix = regexp.MustCompile("^\\s*0*\\d{1,2}\\s*[.、_:：-]\\s*")
 	reShowSeasonEN    = regexp.MustCompile("(?i)(?:[\\s._-]+)(?:season[\\s._-]*(\\d{1,2})|s(\\d{1,2}))\\s*$")
 	rePureSeasonCN    = regexp.MustCompile("^第\\s*[0-9一二三四五六七八九十两]+\\s*季$")
 	rePureSeasonEN    = regexp.MustCompile("(?i)^(?:season[\\s._-]*\\d{1,2}|s\\d{1,2})$")

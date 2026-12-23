@@ -794,3 +794,10 @@
   .enh-folder-drive:hover { color: var(--text-strong); }
   .enh-file-card:hover { border-color: var(--border-default); background: var(--bg-elevated); transform: translateY(-1px); }
 }
+
+.enh-wall-body { padding-top: 28px; }
+.enh-sub-menu > button { flex: 0 0 auto; min-height: 34px; }
+.enh-sub-menu > .enh-sub-menu__head,
+.enh-sub-menu > .enh-sub-offset { flex: none; }
+.enh-cw-card__thumb img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
+.enh-file-thumb img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; }

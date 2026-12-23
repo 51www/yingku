@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { fetchEnhFollows, fetchEnhSeries, fetchEnhTvDetail, followEnhSeries, unfollowEnhSeries, type EnhTvDetail, type EnhTvEpisode } from "@/lib/enhApi";
+import { fetchEnhSeries, fetchEnhTvDetail, type EnhTvDetail, type EnhTvEpisode } from "@/lib/enhApi";
+import placeholderPoster from "@/assets/placeholder-poster.svg";
 import "@/styles/enh-wall.css";
 
 const HERO_PALETTES: Array<[string, string]> = [
@@ -37,8 +38,6 @@ export default function EnhTvPage() {
   const videoIdParam = params.videoId || "";
   const [detail, setDetail] = useState<EnhTvDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [followed, setFollowed] = useState(false);
-  const [followBusy, setFollowBusy] = useState(false);
 
   useEffect(() => {
     if (!videoIdParam && (!Number.isFinite(tmdbId) || tmdbId <= 0)) {
@@ -53,47 +52,12 @@ export default function EnhTvPage() {
     return () => { active = false; };
   }, [tmdbId, videoIdParam]);
 
-  const followKey = useMemo(() => {
-    if (!detail) return "";
-    if (detail.tmdbId > 0) return `tmdb:${detail.tmdbId}`;
-    const first = detail.episodes[0];
-    return first ? `video:${first.videoId}` : "";
-  }, [detail]);
-
-  useEffect(() => {
-    if (!followKey || !detail) { setFollowed(false); return; }
-    let active = true;
-    fetchEnhFollows().then((list) => {
-      if (!active) return;
-      const hit = list.some((item) => item.key === followKey);
-      setFollowed(hit);
-      if (hit && detail.episodes.length > 0) {
-        void followEnhSeries({ key: followKey, title: detail.title, episodeCount: detail.episodes.length }).catch(() => undefined);
-      }
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, [followKey, detail]);
-
-  async function toggleFollow() {
-    if (!followKey || !detail) return;
-    setFollowBusy(true);
-    try {
-      if (followed) {
-        await unfollowEnhSeries(followKey);
-        setFollowed(false);
-      } else {
-        await followEnhSeries({ key: followKey, title: detail.title, episodeCount: detail.episodes.length });
-        setFollowed(true);
-      }
-    } finally { setFollowBusy(false); }
-  }
-
   const seasons = useMemo(() => (detail ? groupBySeason(detail.episodes) : []), [detail]);
   const overview = detail ? (detail.overview || detail.doubanSummary || "") : "";
   const firstEpisode = detail?.episodes[0];
   const fallbackThumb = firstEpisode ? `/p/thumb/${encodeURIComponent(firstEpisode.videoId)}` : "";
   const heroImage = detail ? (detail.backdropUrl || detail.posterUrl || fallbackThumb) : "";
-  const posterImage = detail ? (detail.posterUrl || fallbackThumb) : "";
+  const posterImage = detail ? (detail.posterUrl || fallbackThumb || placeholderPoster) : placeholderPoster;
   const palette = detail ? HERO_PALETTES[hashTitle(detail.title || "") % HERO_PALETTES.length] : HERO_PALETTES[0];
 
   if (error) {
@@ -116,8 +80,7 @@ export default function EnhTvPage() {
         <div className="enh-tv-watermark" aria-hidden="true">{(detail.title || "影").trim().slice(0, 1)}</div>
         <div className="enh-hero__inner enh-tv-hero">
           <div className="enh-tv-poster">
-            <span className="enh-tv-poster__fallback">{(detail.title || "影").trim().slice(0, 1)}</span>
-            {posterImage ? <img src={posterImage} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }} /> : null}
+            <img src={posterImage} alt="" onError={(event) => { event.currentTarget.src = placeholderPoster; }} />
           </div>
           <div className="enh-tv-hero__info">
           <div className="enh-hero__kicker">剧集 · 全 {detail.episodes.length} 集</div>
@@ -141,9 +104,6 @@ export default function EnhTvPage() {
               <Link className="enh-btn enh-btn--primary" to={`/wall/play/${encodeURIComponent(detail.episodes[0].videoId)}`}>
                 播放第 1 集
               </Link>
-              <button type="button" className="enh-btn enh-btn--ghost" disabled={followBusy} onClick={() => void toggleFollow()}>
-                {followed ? "已追更" : "追更"}
-              </button>
               <Link className="enh-btn enh-btn--ghost" to="/wall">返回海报墙</Link>
             </div>
           )}

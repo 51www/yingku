@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from "react-router";
 import { EnhArtPlayer } from "@/components/EnhArtPlayer";
 import { fetchEnhMedia, fetchEnhSeries, fetchEnhVariants, type EnhMediaDetail, type EnhTvDetail, type EnhTvEpisode, type EnhVariant } from "@/lib/enhApi";
 import { fetchVideoSubtitles } from "@/data/videos";
+import { displayTitleFrom, episodeDisplayTitle } from "@/lib/title";
 import brandIconUrl from "@/assets/brand-icon.png";
+import placeholderPoster from "@/assets/placeholder-poster.svg";
 import "@/styles/enh-wall.css";
 
 type SubtitleItem = { url: string; name?: string; label?: string; type: string; language?: string; ext?: string };
@@ -78,13 +80,14 @@ export default function EnhPlayPage() {
     const index = series.episodes.findIndex((ep) => ep.videoId === id);
     if (index >= 0 && index + 1 < series.episodes.length) {
       const next = series.episodes[index + 1];
-      return { videoId: next.videoId, title: next.title || next.videoTitle || next.fileName };
+      const showTitle = meta?.title || series?.title || "";
+      return { videoId: next.videoId, title: episodeDisplayTitle(next, showTitle) || next.title || next.videoTitle || next.fileName };
     }
     return null;
   }, [id, meta, series]);
 
   const seasons = useMemo(() => (series ? groupBySeason(series.episodes) : []), [series]);
-  const isTv = meta?.mediaType === "tv" || seasons.length > 0;
+  const isTv = meta ? meta.mediaType === "tv" : seasons.some(([, eps]) => eps.length > 1);
 
   if (error) {
     return (
@@ -99,7 +102,7 @@ export default function EnhPlayPage() {
     return <div className="enh-play-page enh-state">正在打开播放器…</div>;
   }
 
-  const title = meta?.title || series?.title || video.title || "正在播放";
+  const title = displayTitleFrom(meta?.title, series?.title, video.title);
   const episodeLabel = meta?.mediaType === "tv" && meta.season > 0
     ? `S${String(meta.season).padStart(2, "0")}E${String(meta.episode || 0).padStart(2, "0")}`
     : "";
@@ -109,8 +112,9 @@ export default function EnhPlayPage() {
   const directors = series?.directors || [];
   const actors = series?.actors || [];
   const backdrop = series?.backdropUrl || meta?.backdropUrl || meta?.posterUrl || series?.posterUrl || video.poster || "";
-  const poster = series?.posterUrl || meta?.posterUrl || video.poster || "";
+  const poster = series?.posterUrl || meta?.posterUrl || video.poster || placeholderPoster;
   const currentEpisode = series?.episodes.find((ep) => ep.videoId === id);
+  const currentEpisodeTitle = currentEpisode && isTv ? episodeDisplayTitle(currentEpisode, title) : "";
 
   return (
     <div className="enh-play-page">
@@ -127,7 +131,7 @@ export default function EnhPlayPage() {
           <div className="enh-play-title__main">
             <strong>{title}</strong>
             {episodeLabel && <span className="enh-play-epchip">{episodeLabel}</span>}
-            {currentEpisode?.title && isTv && <span className="enh-play-eptitle">{currentEpisode.title}</span>}
+            {currentEpisodeTitle && <span className="enh-play-eptitle">{currentEpisodeTitle}</span>}
           </div>
           <div className="enh-play-title__sub">
             {[year ? String(year) : "", genres.slice(0, 3).join(" / ")].filter(Boolean).join(" · ")}
@@ -153,12 +157,12 @@ export default function EnhPlayPage() {
         {panelOpen && (
           <aside className="enh-play-info" aria-label="剧集介绍">
             <div className="enh-info-hero">
-              {poster ? <div className="enh-info-poster"><img src={poster} alt="" /></div> : null}
+              <div className="enh-info-poster"><img src={poster} alt="" onError={(event) => { event.currentTarget.src = placeholderPoster; }} /></div>
               <div className="enh-info-head">
                 <div className="enh-info-kicker">
                   {isTv ? `剧集 · 共 ${series?.episodes.length ?? 0} 集` : "电影"}
                 </div>
-                <h2>{series?.title || title}</h2>
+                <h2>{title}</h2>
                 <div className="enh-info-meta">
                   {series?.doubanRating ? <span className="enh-pill enh-pill--gold">豆瓣 {series.doubanRating.toFixed(1)}</span> : null}
                   {series?.voteAverage ? <span className="enh-pill">TMDB {series.voteAverage.toFixed(1)}</span> : null}
@@ -224,7 +228,7 @@ export default function EnhPlayPage() {
                           >
                             <span className="enh-episode__num">第 {ep.episode || epIndex + 1} 集</span>
                             <span className="enh-episode__main">
-                              <strong>{ep.title || ep.videoTitle || ep.fileName}</strong>
+                              <strong>{episodeDisplayTitle(ep, title) || "第 " + (ep.episode || epIndex + 1) + " 集"}</strong>
                             </span>
                             {ep.videoId === id && <span className="enh-episode__playing">正在播放</span>}
                           </button>
