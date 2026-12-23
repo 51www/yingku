@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { fetchEnhContinue, fetchEnhStatus, fetchEnhWall, type EnhContinueItem, type EnhWallItem } from "@/lib/enhApi";
 import placeholderPoster from "@/assets/placeholder-poster.svg";
 import { EnhSmartImage } from "@/components/EnhSmartImage";
-import { cleanRawTitle } from "@/lib/title";
+import { cleanRawTitle, mediaBadgeLabel } from "@/lib/title";
 import "@/styles/enh-wall.css";
 
 const FILTERS: Array<{ value: string; label: string; isGenre?: boolean }> = [
@@ -125,7 +125,7 @@ export default function EnhWallPage() {
                       alt=""
                     />
                     <span className="enh-cw-card__ep">
-                      {item.mediaType === "tv" && item.season > 0 ? `S${String(item.season).padStart(2, "0")}E${String(item.episode || 0).padStart(2, "0")}` : "电影"}
+                      {mediaBadgeLabel(item.mediaType, item.season, item.episode)}
                     </span>
                     <div className="enh-cw-card__bar"><i style={{ width: `${Math.round(item.progress * 100)}%` }} /></div>
                   </div>

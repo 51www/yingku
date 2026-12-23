@@ -44,3 +44,13 @@ export function episodeDisplayTitle(ep: TitleSource, showTitle: string): string 
   }
   return candidates.find((value) => hasCjk(value)) || candidates[0] || "";
 }
+export function mediaBadgeLabel(mediaType?: string, season?: number, episode?: number): string {
+  if (mediaType === "tv") {
+    if (season && season > 0) {
+      return "S" + String(season).padStart(2, "0") + "E" + String(episode || 0).padStart(2, "0");
+    }
+    return "剧集";
+  }
+  if (mediaType === "movie") return "电影";
+  return "视频";
+}
