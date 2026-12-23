@@ -107,6 +107,13 @@ export default function EnhWallPage() {
   return (
     <div className="enh-page">
       <div className="enh-body enh-wall-body">
+        <div className="enh-manage__head enh-wall-head">
+          <div>
+            <h1>我的片单</h1>
+            <p>二次元玻璃放映厅 · 每一格都是你的收藏</p>
+          </div>
+          <span className="enh-wall-head__count">✦ 共 {total} 部</span>
+        </div>
         {continueItems.length > 0 && (
           <section className="enh-continue">
             <h2>继续观看</h2>
@@ -174,7 +181,6 @@ export default function EnhWallPage() {
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/discover">发现</Link>
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/search">资源搜索</Link>
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/history">观看历史</Link>
-          <span className="enh-count">共 {total} 部</span>
         </div>
 
         {error && <div className="enh-error">{error}</div>}
