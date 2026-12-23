@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { fetchEnhDiscover, type EnhDiscoverItem } from "@/lib/enhApi";
 import placeholderPoster from "@/assets/placeholder-poster.svg";
+import { EnhSmartImage } from "@/components/EnhSmartImage";
 import "@/styles/enh-wall.css";
 
 const CATEGORIES: Array<{ id: string; label: string }> = [
@@ -65,7 +66,7 @@ export default function EnhDiscoverPage() {
               {items.map((item) => (
                 <div className="enh-disc-card" key={item.id}>
                   <div className="enh-disc-poster">
-                    <img src={item.posterUrl || placeholderPoster} alt="" loading="lazy" onError={(event) => { event.currentTarget.src = placeholderPoster; }} />
+                    <EnhSmartImage sources={[item.posterUrl]} fallback={placeholderPoster} alt="" />
                     {item.rating > 0 && <span className="enh-disc-rating">★ {item.rating.toFixed(1)}</span>}
                   </div>
                   <div className="enh-disc-title" title={item.title}>{item.title}</div>

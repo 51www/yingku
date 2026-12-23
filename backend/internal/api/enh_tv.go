@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/nianzhibai/91/backend/internal/enh"
 )
 
 type enhTvEpisodeDTO struct {
@@ -67,8 +66,8 @@ func (s *Server) handleEnhTvDetail(w http.ResponseWriter, r *http.Request) {
 	first := episodes[0]
 	resp := enhTvDetailDTO{
 		TMDBID: tmdbID, Title: first.Title, Year: first.Year, Overview: first.Overview,
-		PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", first.PosterPath),
-		BackdropURL: enh.TMDBImageURL(values.TMDBImageBase, "w1280", first.BackdropPath),
+		PosterURL:   enhImageURL(values, "w500", first.PosterPath),
+		BackdropURL: enhImageURL(values, "w1280", first.BackdropPath),
 		VoteAverage: first.VoteAverage, Episodes: make([]enhTvEpisodeDTO, 0, len(episodes)),
 	}
 	if resp.Title == "" {

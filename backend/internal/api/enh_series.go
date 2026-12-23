@@ -43,8 +43,8 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 		if len(episodes) > 0 {
 			resp := enhTvDetailDTO{
 				TMDBID: meta.TMDBID, Title: meta.TitleCN, Year: meta.Year, Overview: meta.Overview,
-				PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath),
-				BackdropURL: enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath),
+				PosterURL:   enhImageURL(values, "w500", meta.PosterPath),
+				BackdropURL: enhImageURL(values, "w1280", meta.BackdropPath),
 				VoteAverage: meta.VoteAverage, Episodes: make([]enhTvEpisodeDTO, 0, len(episodes)),
 			}
 			if resp.Title == "" {
@@ -94,8 +94,8 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 			resp.Year = meta.Year
 			resp.Overview = meta.Overview
 			resp.VoteAverage = meta.VoteAverage
-			resp.PosterURL = enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath)
-			resp.BackdropURL = enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath)
+			resp.PosterURL = enhImageURL(values, "w500", meta.PosterPath)
+			resp.BackdropURL = enhImageURL(values, "w1280", meta.BackdropPath)
 			if strings.TrimSpace(meta.TitleCN) != "" && (meta.MediaType == "tv" || len(dirVideos) <= 1) {
 				title = meta.TitleCN
 			}

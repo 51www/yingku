@@ -109,10 +109,28 @@ func allowedPosterHost(host string) bool {
 	return strings.HasSuffix(host, ".doubanio.com") || host == "doubanio.com" || host == "image.tmdb.org" || strings.HasSuffix(host, ".tmdb.org")
 }
 
+// enhImageURL proxies remote TMDB/Douban cover URLs through the server so a
+// browser that cannot reach the image host directly still gets posters.
+func enhImageURL(values enh.Values, size, path string) string {
+	raw := enh.TMDBImageURL(values.TMDBImageBase, size, path)
+	if raw == "" {
+		return ""
+	}
+	return "/api/enh/poster?u=" + url.QueryEscape(raw)
+}
+
 func (s *Server) handleEnhPoster(w http.ResponseWriter, r *http.Request) {
 	target := strings.TrimSpace(r.URL.Query().Get("u"))
 	parsed, err := url.Parse(target)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || !allowedPosterHost(parsed.Hostname()) {
+	allowed := err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && allowedPosterHost(parsed.Hostname())
+	if !allowed && err == nil {
+		if values, valuesErr := s.currentEnhValues(r); valuesErr == nil {
+			if base, baseErr := url.Parse(values.TMDBImageBase); baseErr == nil && strings.EqualFold(base.Hostname(), parsed.Hostname()) {
+				allowed = true
+			}
+		}
+	}
+	if !allowed {
 		writeErr(w, r, http.StatusBadRequest, errors.New("invalid poster url"))
 		return
 	}

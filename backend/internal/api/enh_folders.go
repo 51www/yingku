@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/nianzhibai/91/backend/internal/enh"
 )
 
 type enhFolderDriveDTO struct {
@@ -84,7 +83,7 @@ func (s *Server) handleEnhFolders(w http.ResponseWriter, r *http.Request) {
 			VideoID: f.VideoID, FileName: f.FileName, Title: f.Title, DirPath: f.DirPath,
 			MediaType: f.MediaType, TMDBID: f.TMDBID, TitleCN: f.TitleCN, MatchStatus: f.MatchStatus,
 			Season: f.Season, Episode: f.Episode,
-			PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", f.PosterPath),
+			PosterURL:   enhImageURL(values, "w500", f.PosterPath),
 			ThumbURL:    "/p/thumb/" + url.PathEscape(f.VideoID),
 			PublishedAt: f.PublishedAt, SizeBytes: f.SizeBytes, DurationSeconds: f.DurationSeconds,
 		})

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { fetchEnhSeries, fetchEnhTvDetail, type EnhTvDetail, type EnhTvEpisode } from "@/lib/enhApi";
 import placeholderPoster from "@/assets/placeholder-poster.svg";
+import { EnhSmartImage } from "@/components/EnhSmartImage";
 import "@/styles/enh-wall.css";
 
 const HERO_PALETTES: Array<[string, string]> = [
@@ -57,7 +58,6 @@ export default function EnhTvPage() {
   const firstEpisode = detail?.episodes[0];
   const fallbackThumb = firstEpisode ? `/p/thumb/${encodeURIComponent(firstEpisode.videoId)}` : "";
   const heroImage = detail ? (detail.backdropUrl || detail.posterUrl || fallbackThumb) : "";
-  const posterImage = detail ? (detail.posterUrl || fallbackThumb || placeholderPoster) : placeholderPoster;
   const palette = detail ? HERO_PALETTES[hashTitle(detail.title || "") % HERO_PALETTES.length] : HERO_PALETTES[0];
 
   if (error) {
@@ -80,7 +80,7 @@ export default function EnhTvPage() {
         <div className="enh-tv-watermark" aria-hidden="true">{(detail.title || "影").trim().slice(0, 1)}</div>
         <div className="enh-hero__inner enh-tv-hero">
           <div className="enh-tv-poster">
-            <img src={posterImage} alt="" onError={(event) => { event.currentTarget.src = placeholderPoster; }} />
+            <EnhSmartImage sources={[detail.posterUrl, fallbackThumb]} fallback={placeholderPoster} alt="" />
           </div>
           <div className="enh-tv-hero__info">
           <div className="enh-hero__kicker">剧集 · 全 {detail.episodes.length} 集</div>

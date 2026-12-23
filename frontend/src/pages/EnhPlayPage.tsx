@@ -6,6 +6,7 @@ import { fetchVideoSubtitles } from "@/data/videos";
 import { displayTitleFrom, episodeDisplayTitle } from "@/lib/title";
 import brandIconUrl from "@/assets/brand-icon.png";
 import placeholderPoster from "@/assets/placeholder-poster.svg";
+import { EnhSmartImage } from "@/components/EnhSmartImage";
 import "@/styles/enh-wall.css";
 
 type SubtitleItem = { url: string; name?: string; label?: string; type: string; language?: string; ext?: string };
@@ -112,7 +113,6 @@ export default function EnhPlayPage() {
   const directors = series?.directors || [];
   const actors = series?.actors || [];
   const backdrop = series?.backdropUrl || meta?.backdropUrl || meta?.posterUrl || series?.posterUrl || video.poster || "";
-  const poster = series?.posterUrl || meta?.posterUrl || video.poster || placeholderPoster;
   const currentEpisode = series?.episodes.find((ep) => ep.videoId === id);
   const currentEpisodeTitle = currentEpisode && isTv ? episodeDisplayTitle(currentEpisode, title) : "";
 
@@ -157,7 +157,7 @@ export default function EnhPlayPage() {
         {panelOpen && (
           <aside className="enh-play-info" aria-label="剧集介绍">
             <div className="enh-info-hero">
-              <div className="enh-info-poster"><img src={poster} alt="" onError={(event) => { event.currentTarget.src = placeholderPoster; }} /></div>
+              <div className="enh-info-poster"><EnhSmartImage sources={[series?.posterUrl, meta?.posterUrl, video.poster, "/p/thumb/" + encodeURIComponent(id)]} fallback={placeholderPoster} alt="" /></div>
               <div className="enh-info-head">
                 <div className="enh-info-kicker">
                   {isTv ? `剧集 · 共 ${series?.episodes.length ?? 0} 集` : "电影"}

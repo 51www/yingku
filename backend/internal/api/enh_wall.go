@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/nianzhibai/91/backend/internal/catalog"
-	"github.com/nianzhibai/91/backend/internal/enh"
 )
 
 var reSeasonSuffix = regexp.MustCompile("第[0-9一二三四五六七八九十]+季$|第[0-9]+季$")
@@ -80,8 +79,8 @@ func (s *Server) handleEnhWall(w http.ResponseWriter, r *http.Request) {
 		resp.Items = append(resp.Items, enhWallItemDTO{
 			VideoID: it.VideoID, Title: title, OriginalTitle: it.TitleCN,
 			Year: it.Year, MediaType: it.MediaType, TMDBID: it.TMDBID, Overview: it.Overview,
-			PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", it.PosterPath),
-			BackdropURL: enh.TMDBImageURL(values.TMDBImageBase, "w1280", it.BackdropPath),
+			PosterURL:   enhImageURL(values, "w500", it.PosterPath),
+			BackdropURL: enhImageURL(values, "w1280", it.BackdropPath),
 			ThumbURL:    "/p/thumb/" + url.PathEscape(it.VideoID),
 			VoteAverage: it.VoteAverage, Season: it.Season, Episode: it.Episode, EpisodeCount: it.EpisodeCount,
 			MatchStatus: it.MatchStatus, MatchScore: it.MatchScore, Locked: it.Locked,

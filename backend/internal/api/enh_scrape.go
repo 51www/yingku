@@ -183,8 +183,8 @@ func (s *Server) handleEnhTMDBFrontSearch(w http.ResponseWriter, r *http.Request
 		out = append(out, enhCandidateDTO{
 			TMDBID: c.TMDBID, MediaType: c.MediaType, Title: c.Title, OriginalTitle: c.OriginalTitle,
 			Year: c.Year, Overview: c.Overview,
-			PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", c.PosterPath),
-			BackdropURL: enh.TMDBImageURL(values.TMDBImageBase, "w1280", c.BackdropPath),
+			PosterURL:   enhImageURL(values, "w500", c.PosterPath),
+			BackdropURL: enhImageURL(values, "w1280", c.BackdropPath),
 			VoteAverage: c.VoteAverage, Popularity: c.Popularity,
 		})
 	}

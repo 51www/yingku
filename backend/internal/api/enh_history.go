@@ -8,7 +8,6 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/nianzhibai/91/backend/internal/auth"
-	"github.com/nianzhibai/91/backend/internal/enh"
 )
 
 func (s *Server) handleEnhHistory(w http.ResponseWriter, r *http.Request) {
@@ -46,8 +45,8 @@ func (s *Server) handleEnhHistory(w http.ResponseWriter, r *http.Request) {
 		out = append(out, enhContinueItemDTO{
 			VideoID: it.VideoID, Title: it.Title, MediaType: it.MediaType, TMDBID: it.TMDBID,
 			Year: it.Year, Season: it.Season, Episode: it.Episode,
-			PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", it.PosterPath),
-			BackdropURL: enh.TMDBImageURL(values.TMDBImageBase, "w780", it.BackdropPath),
+			PosterURL:   enhImageURL(values, "w500", it.PosterPath),
+			BackdropURL: enhImageURL(values, "w780", it.BackdropPath),
 			PositionS:   it.PositionS, DurationS: it.DurationS, Progress: progress, UpdatedAt: it.UpdatedAt,
 		})
 	}

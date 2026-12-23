@@ -12,7 +12,6 @@ import (
 
 	"github.com/nianzhibai/91/backend/internal/auth"
 	"github.com/nianzhibai/91/backend/internal/catalog"
-	"github.com/nianzhibai/91/backend/internal/enh"
 )
 
 type enhMediaDetailDTO struct {
@@ -118,8 +117,8 @@ func (s *Server) handleEnhMediaDetail(w http.ResponseWriter, r *http.Request) {
 		resp.Episode = meta.Episode
 		resp.MatchStatus = meta.MatchStatus
 		resp.MatchScore = meta.MatchScore
-		resp.PosterURL = enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath)
-		resp.BackdropURL = enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath)
+		resp.PosterURL = enhImageURL(values, "w500", meta.PosterPath)
+		resp.BackdropURL = enhImageURL(values, "w1280", meta.BackdropPath)
 		if strings.TrimSpace(meta.TitleCN) != "" {
 			resp.Title = meta.TitleCN
 		}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { fetchEnhContinue, fetchEnhStatus, fetchEnhWall, type EnhContinueItem, type EnhWallItem } from "@/lib/enhApi";
 import placeholderPoster from "@/assets/placeholder-poster.svg";
+import { EnhSmartImage } from "@/components/EnhSmartImage";
 import { cleanRawTitle } from "@/lib/title";
 import "@/styles/enh-wall.css";
 
@@ -33,9 +34,6 @@ function cardTitle(item: EnhWallItem): string {
   return cleanRawTitle(item.title || item.originalTitle || item.fileName) || "未匹配文件";
 }
 
-function cardPoster(item: EnhWallItem): string {
-  return item.posterUrl || item.thumbUrl || "";
-}
 
 export default function EnhWallPage() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -121,11 +119,10 @@ export default function EnhWallPage() {
               {continueItems.map((item) => (
                 <Link className="enh-cw-card" key={item.videoId} to={`/wall/play/${encodeURIComponent(item.videoId)}`}>
                   <div className="enh-cw-card__thumb">
-                    <img
-                      src={item.backdropUrl || item.posterUrl || placeholderPoster}
+                    <EnhSmartImage
+                      sources={[item.backdropUrl, item.posterUrl, "/p/thumb/" + encodeURIComponent(item.videoId)]}
+                      fallback={placeholderPoster}
                       alt=""
-                      loading="lazy"
-                      onError={(event) => { event.currentTarget.src = placeholderPoster; }}
                     />
                     <span className="enh-cw-card__ep">
                       {item.mediaType === "tv" && item.season > 0 ? `S${String(item.season).padStart(2, "0")}E${String(item.episode || 0).padStart(2, "0")}` : "电影"}
@@ -193,7 +190,6 @@ export default function EnhWallPage() {
         ) : (
           <div className="enh-grid">
             {items.map((item) => {
-              const poster = cardPoster(item);
               const title = cardTitle(item);
               const href = item.mediaType === "tv"
                 ? (item.tmdbId > 0 ? `/wall/tv/${item.tmdbId}` : `/wall/series/${encodeURIComponent(item.videoId)}`)
@@ -201,11 +197,10 @@ export default function EnhWallPage() {
               return (
                 <Link className="enh-card" key={item.videoId} to={href}>
                   <div className="enh-card__poster">
-                    <img
-                      src={poster || placeholderPoster}
+                    <EnhSmartImage
+                      sources={[item.posterUrl, item.thumbUrl, "/p/thumb/" + encodeURIComponent(item.videoId)]}
+                      fallback={placeholderPoster}
                       alt=""
-                      loading="lazy"
-                      onError={(event) => { event.currentTarget.src = placeholderPoster; }}
                     />
                     <span className="enh-card__type">{item.mediaType === "tv" ? "剧集" : item.mediaType === "movie" ? "电影" : "待匹配"}</span>
                     {item.voteAverage > 0 && <span className="enh-card__score">★ {item.voteAverage.toFixed(1)}</span>}
