@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -100,6 +101,10 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resp.Title = title
+	if resp.PosterURL == "" && len(dirVideos) > 0 {
+		// dir fallback poster: use generated local thumbnail when metadata has none
+		resp.PosterURL = "/p/thumb/" + dirVideos[0].VideoID
+	}
 	type itemWithOrder struct {
 		ep     enhTvEpisodeDTO
 		season int
@@ -140,6 +145,8 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+var reTitleNoise = regexp.MustCompile(`[（(【\\[][^）)\\]）]*(?:\\d+\\s*[集话]|1080|2160|4K|超清|高清|蓝光|中字|英语|国语|粤语|字幕)[^）)\\]）]*[）)】\\]]`)
+
 func seriesTitleFromDir(dirPath string) string {
 	segments := strings.Split(strings.Trim(dirPath, "/"), "/")
 	if len(segments) == 0 {
@@ -147,6 +154,7 @@ func seriesTitleFromDir(dirPath string) string {
 	}
 	last := strings.TrimSpace(segments[len(segments)-1])
 	last = strings.TrimSpace(reSeasonSuffix.ReplaceAllString(last, ""))
+	last = strings.TrimSpace(reTitleNoise.ReplaceAllString(last, ""))
 	if last == "" {
 		return "未命名剧集"
 	}

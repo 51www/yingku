@@ -3,7 +3,10 @@ package catalog
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"sort"
 	"strings"
+	"unicode"
 )
 
 type EnhWallItem struct {
@@ -13,19 +16,20 @@ type EnhWallItem struct {
 	MediaType    string
 	TMDBID       int
 	TitleCN      string
-	Year         int
 	Overview     string
 	PosterPath   string
 	BackdropPath string
 	VoteAverage  float64
+	Year         int
 	Season       int
 	Episode      int
 	EpisodeCount int
-	DirPath      string
 	MatchStatus  string
 	MatchScore   float64
 	Locked       bool
 	PublishedAt  int64
+	DirPath      string
+	Pending      bool
 }
 
 type EnhWallParams struct {
@@ -36,32 +40,68 @@ type EnhWallParams struct {
 	Query string
 }
 
-const enhWallBaseCTE = `
-WITH base AS (
-	SELECT v.id AS video_id, COALESCE(v.title, '') AS v_title, COALESCE(v.file_name, '') AS file_name,
-	       COALESCE(m.media_type, 'unknown') AS media_type, COALESCE(m.tmdb_id, 0) AS tmdb_id,
-	       COALESCE(m.title_cn, '') AS title_cn, COALESCE(m.title_original, '') AS title_original,
-	       COALESCE(m.year, 0) AS year, COALESCE(m.overview, '') AS overview,
-	       COALESCE(m.poster_path, '') AS poster_path, COALESCE(m.backdrop_path, '') AS backdrop_path,
-	       COALESCE(m.vote_average, 0) AS vote_average, COALESCE(m.season, 0) AS season,
-	       COALESCE(m.episode, 0) AS episode, COALESCE(m.match_status, 'pending') AS match_status,
-	       COALESCE(m.match_score, 0) AS match_score, COALESCE(m.locked, 0) AS locked,
-	       COALESCE(v.published_at, 0) AS published_at, COALESCE(v.dir_path, '') AS dir_path,
-	       CASE WHEN COALESCE(m.media_type, '') = 'tv' AND COALESCE(m.tmdb_id, 0) > 0 THEN 'tv:' || m.tmdb_id
-	            WHEN COALESCE(m.media_type, '') = 'tv' THEN 'dir:' || COALESCE(v.drive_id, '') || '|' || COALESCE(v.dir_path, '')
-	            ELSE 'v:' || v.id END AS group_key
-	  FROM videos v LEFT JOIN enh_media_meta m ON m.video_id = v.id
-	 WHERE COALESCE(v.hidden, 0) = 0
-), ranked AS (
-	SELECT base.*, ROW_NUMBER() OVER (
-	           PARTITION BY group_key
-	           ORDER BY COALESCE(season, 0) DESC, COALESCE(episode, 0) DESC, published_at DESC, video_id DESC
-	       ) AS rn, COUNT(*) OVER (PARTITION BY group_key) AS episode_count
-	  FROM base
-)
-`
+type enhWallRow struct {
+	EnhWallItem
+	DriveID      string
+	TitleOrigRaw string
+}
 
-// ListEnhWall merges episodes of the same matched series (same tmdb_id) into one card.
+var reWallSeasonDir = regexp.MustCompile(`第[0-9一二三四五六七八九十两]+季$`)
+
+func normalizeWallTitle(value string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(value)) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func wallBaseTitle(fileName, title string) string {
+	raw := strings.TrimSpace(fileName)
+	if raw == "" {
+		raw = strings.TrimSpace(title)
+	}
+	if idx := strings.LastIndex(raw, "."); idx > 0 {
+		ext := strings.ToLower(raw[idx+1:])
+		if len(ext) >= 2 && len(ext) <= 5 && !strings.ContainsAny(ext, " /") {
+			raw = raw[:idx]
+		}
+	}
+	if idx := strings.IndexAny(raw, ".[（("); idx > 0 {
+		raw = raw[:idx]
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		raw = title
+	}
+	return raw
+}
+
+func normalizeWallDir(driveID, dirPath string) string {
+	clean := strings.Trim(strings.TrimSpace(dirPath), "/")
+	parts := strings.Split(clean, "/")
+	if len(parts) > 0 && reWallSeasonDir.MatchString(strings.TrimSpace(parts[len(parts)-1])) {
+		parts = parts[:len(parts)-1]
+		clean = strings.Join(parts, "/")
+	}
+	return driveID + "|" + strings.ToLower(clean)
+}
+
+func wallRowPending(r enhWallRow) bool {
+	if r.TMDBID <= 0 && r.MatchStatus != "manual" {
+		return true
+	}
+	if r.Locked {
+		return false
+	}
+	return r.MatchStatus == "pending" || r.MatchStatus == "failed" || r.MatchStatus == ""
+}
+
+// ListEnhWall returns poster-wall cards. Matched series merge by tmdb_id;
+// unmatched episode folders merge by parent show folder; unmatched movies
+// merge by normalized title or directory.
 func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallItem, int, error) {
 	if c == nil || c.db == nil {
 		return nil, 0, fmt.Errorf("catalog: database is not open")
@@ -72,58 +112,212 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 	if p.Size <= 0 || p.Size > 100 {
 		p.Size = 50
 	}
-	where := []string{"rn = 1"}
+	where := []string{"COALESCE(v.hidden, 0) = 0"}
 	args := []any{}
-	switch strings.ToLower(strings.TrimSpace(p.Type)) {
-	case "movie":
-		where = append(where, "media_type = 'movie'")
-	case "tv":
-		where = append(where, "media_type = 'tv'")
-	case "pending":
-		where = append(where, "(media_type = 'unknown' OR (locked = 0 AND match_status IN ('pending', 'failed')))")
-	}
 	if q := strings.TrimSpace(p.Query); q != "" {
 		like := "%" + q + "%"
-		where = append(where, "(title_cn LIKE ? OR title_original LIKE ? OR v_title LIKE ? OR file_name LIKE ?)")
+		where = append(where, "(COALESCE(m.title_cn, '') LIKE ? OR COALESCE(m.title_original, '') LIKE ? OR COALESCE(v.title, '') LIKE ? OR COALESCE(v.file_name, '') LIKE ?)")
 		args = append(args, like, like, like, like)
 	}
-	whereSQL := strings.Join(where, " AND ")
-	var total int
-	if err := c.db.QueryRowContext(ctx, enhWallBaseCTE+" SELECT COUNT(*) FROM ranked WHERE "+whereSQL, args...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("catalog: count enh wall: %w", err)
-	}
-	orderBy := "published_at DESC, video_id ASC"
-	switch strings.ToLower(strings.TrimSpace(p.Sort)) {
-	case "score":
-		orderBy = "vote_average DESC, published_at DESC, video_id ASC"
-	case "year":
-		orderBy = "year DESC, published_at DESC, video_id ASC"
-	case "title":
-		orderBy = "COALESCE(NULLIF(title_cn, ''), v_title, file_name) COLLATE NOCASE ASC, video_id ASC"
-	}
-	args = append(args, p.Size, (p.Page-1)*p.Size)
-	rows, err := c.db.QueryContext(ctx, enhWallBaseCTE+`
-		SELECT video_id, v_title, file_name, media_type, tmdb_id, title_cn, year, overview,
-		       poster_path, backdrop_path, vote_average, season, episode, episode_count,
-		       dir_path, match_status, match_score, locked, published_at
-		  FROM ranked WHERE `+whereSQL+`
-		 ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, args...)
+	rows, err := c.db.QueryContext(ctx, `
+		SELECT v.id, COALESCE(v.title, ''), COALESCE(v.file_name, ''),
+		       COALESCE(v.drive_id, ''), COALESCE(v.dir_path, ''),
+		       COALESCE(m.media_type, 'unknown'), COALESCE(m.tmdb_id, 0),
+		       COALESCE(m.title_cn, ''), COALESCE(m.title_original, ''),
+		       COALESCE(m.overview, ''), COALESCE(m.poster_path, ''), COALESCE(m.backdrop_path, ''),
+		       COALESCE(m.vote_average, 0), COALESCE(m.year, 0),
+		       COALESCE(m.season, 0), COALESCE(m.episode, 0),
+		       COALESCE(m.match_status, 'pending'), COALESCE(m.match_score, 0),
+		       COALESCE(m.locked, 0), COALESCE(v.published_at, 0)
+		  FROM videos v LEFT JOIN enh_media_meta m ON m.video_id = v.id
+		 WHERE `+strings.Join(where, " AND "), args...)
 	if err != nil {
-		return nil, 0, fmt.Errorf("catalog: list enh wall: %w", err)
+		return nil, 0, fmt.Errorf("catalog: list enh wall rows: %w", err)
 	}
-	defer rows.Close()
-	items := []EnhWallItem{}
+	var allRows []enhWallRow
 	for rows.Next() {
-		var it EnhWallItem
+		var r enhWallRow
 		var locked int
-		if err := rows.Scan(&it.VideoID, &it.VideoTitle, &it.FileName, &it.MediaType, &it.TMDBID, &it.TitleCN, &it.Year, &it.Overview, &it.PosterPath, &it.BackdropPath, &it.VoteAverage, &it.Season, &it.Episode, &it.EpisodeCount, &it.DirPath, &it.MatchStatus, &it.MatchScore, &locked, &it.PublishedAt); err != nil {
-			return nil, 0, fmt.Errorf("catalog: scan enh wall: %w", err)
+		if err := rows.Scan(&r.VideoID, &r.VideoTitle, &r.FileName, &r.DriveID, &r.DirPath,
+			&r.MediaType, &r.TMDBID, &r.TitleCN, &r.TitleOrigRaw, &r.Overview, &r.PosterPath, &r.BackdropPath,
+			&r.VoteAverage, &r.Year, &r.Season, &r.Episode, &r.MatchStatus, &r.MatchScore, &locked, &r.PublishedAt); err != nil {
+			rows.Close()
+			return nil, 0, fmt.Errorf("catalog: scan enh wall rows: %w", err)
 		}
-		it.Locked = locked != 0
-		items = append(items, it)
+		r.Locked = locked != 0
+		r.Pending = wallRowPending(r)
+		allRows = append(allRows, r)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, fmt.Errorf("catalog: iterate enh wall: %w", err)
+		rows.Close()
+		return nil, 0, fmt.Errorf("catalog: iterate enh wall rows: %w", err)
 	}
-	return items, total, nil
+	rows.Close()
+
+	matchedByTitle := map[string]string{}
+	for _, r := range allRows {
+		if r.TMDBID > 0 && r.MediaType != "tv" {
+			key := fmt.Sprintf("movie:%d", r.TMDBID)
+			for _, cand := range []string{r.TitleCN, r.TitleOrigRaw, wallBaseTitle(r.FileName, r.VideoTitle)} {
+				if n := normalizeWallTitle(cand); n != "" {
+					matchedByTitle[n] = key
+				}
+			}
+		}
+	}
+
+	rowKey := func(r enhWallRow) string {
+		if r.MediaType == "tv" && r.TMDBID > 0 {
+			return fmt.Sprintf("tv:%d", r.TMDBID)
+		}
+		if r.MediaType == "tv" {
+			return "tvdir:" + normalizeWallDir(r.DriveID, r.DirPath)
+		}
+		if r.TMDBID > 0 {
+			return fmt.Sprintf("movie:%d", r.TMDBID)
+		}
+		base := normalizeWallTitle(wallBaseTitle(r.FileName, r.VideoTitle))
+		if key, ok := matchedByTitle[base]; ok && base != "" {
+			return key
+		}
+		if base == "" {
+			return "video:" + r.VideoID
+		}
+		return "file:" + normalizeWallDir(r.DriveID, r.DirPath) + "|" + base
+	}
+
+	groups := map[string]*EnhWallItem{}
+	order := []string{}
+	betterRep := func(candidate enhWallRow, current *EnhWallItem) bool {
+		curMatched := current.TMDBID > 0
+		candMatched := candidate.TMDBID > 0
+		if curMatched != candMatched {
+			return candMatched
+		}
+		if current.MediaType == "tv" {
+			if candidate.Season != current.Season {
+				return candidate.Season > current.Season
+			}
+			if candidate.Episode != current.Episode {
+				return candidate.Episode > current.Episode
+			}
+		}
+		rank := map[string]int{"auto": 3, "manual": 3, "pending": 2, "failed": 1, "": 0}
+		if rank[candidate.MatchStatus] != rank[current.MatchStatus] {
+			return rank[candidate.MatchStatus] > rank[current.MatchStatus]
+		}
+		return candidate.PublishedAt > current.PublishedAt
+	}
+	for _, r := range allRows {
+		key := rowKey(r)
+		g, exists := groups[key]
+		if !exists {
+			g = &EnhWallItem{
+				VideoID: r.VideoID, VideoTitle: r.VideoTitle, FileName: r.FileName,
+				MediaType: r.MediaType, TMDBID: r.TMDBID, TitleCN: r.TitleCN,
+				Overview: r.Overview, PosterPath: r.PosterPath, BackdropPath: r.BackdropPath,
+				VoteAverage: r.VoteAverage, Year: r.Year, Season: r.Season, Episode: r.Episode,
+				EpisodeCount: 1, MatchStatus: r.MatchStatus, MatchScore: r.MatchScore,
+				Locked: r.Locked, PublishedAt: r.PublishedAt, DirPath: r.DirPath, Pending: r.Pending,
+			}
+			groups[key] = g
+			order = append(order, key)
+		} else {
+			g.EpisodeCount++
+			g.Pending = g.Pending || r.Pending
+			if betterRep(r, g) {
+				g.VideoID = r.VideoID
+				g.VideoTitle = r.VideoTitle
+				g.FileName = r.FileName
+				g.MediaType = r.MediaType
+				g.TMDBID = r.TMDBID
+				if r.TitleCN != "" {
+					g.TitleCN = r.TitleCN
+				}
+				if r.Overview != "" {
+					g.Overview = r.Overview
+				}
+				if r.PosterPath != "" {
+					g.PosterPath = r.PosterPath
+				}
+				if r.BackdropPath != "" {
+					g.BackdropPath = r.BackdropPath
+				}
+				if r.VoteAverage > 0 {
+					g.VoteAverage = r.VoteAverage
+				}
+				if r.Year > 0 {
+					g.Year = r.Year
+				}
+				g.Season = r.Season
+				g.Episode = r.Episode
+				g.MatchStatus = r.MatchStatus
+				g.MatchScore = r.MatchScore
+				g.Locked = g.Locked || r.Locked
+				g.PublishedAt = r.PublishedAt
+				g.DirPath = r.DirPath
+			}
+		}
+	}
+
+	filterType := strings.ToLower(strings.TrimSpace(p.Type))
+	items := make([]EnhWallItem, 0, len(groups))
+	for _, key := range order {
+		g := groups[key]
+		switch filterType {
+		case "movie":
+			if g.MediaType != "movie" {
+				continue
+			}
+		case "tv":
+			if g.MediaType != "tv" {
+				continue
+			}
+		case "pending":
+			if !g.Pending {
+				continue
+			}
+		}
+		items = append(items, *g)
+	}
+	switch strings.ToLower(strings.TrimSpace(p.Sort)) {
+	case "score":
+		sort.SliceStable(items, func(i, j int) bool {
+			if items[i].VoteAverage != items[j].VoteAverage {
+				return items[i].VoteAverage > items[j].VoteAverage
+			}
+			return items[i].PublishedAt > items[j].PublishedAt
+		})
+	case "year":
+		sort.SliceStable(items, func(i, j int) bool {
+			if items[i].Year != items[j].Year {
+				return items[i].Year > items[j].Year
+			}
+			return items[i].PublishedAt > items[j].PublishedAt
+		})
+	case "title":
+		sort.SliceStable(items, func(i, j int) bool {
+			ti := items[i].TitleCN
+			if ti == "" {
+				ti = items[i].VideoTitle
+			}
+			tj := items[j].TitleCN
+			if tj == "" {
+				tj = items[j].VideoTitle
+			}
+			return strings.ToLower(ti) < strings.ToLower(tj)
+		})
+	default:
+		sort.SliceStable(items, func(i, j int) bool { return items[i].PublishedAt > items[j].PublishedAt })
+	}
+	total := len(items)
+	start := (p.Page - 1) * p.Size
+	if start >= total {
+		return []EnhWallItem{}, total, nil
+	}
+	end := start + p.Size
+	if end > total {
+		end = total
+	}
+	return items[start:end], total, nil
 }
