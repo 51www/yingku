@@ -26,6 +26,7 @@ import (
 	"github.com/nianzhibai/91/backend/internal/catalog"
 	"github.com/nianzhibai/91/backend/internal/drives/localstorage"
 	"github.com/nianzhibai/91/backend/internal/drives/localupload"
+	"github.com/nianzhibai/91/backend/internal/drives/quark"
 	"github.com/nianzhibai/91/backend/internal/httpapi"
 	"github.com/nianzhibai/91/backend/internal/localpath"
 	"github.com/nianzhibai/91/backend/internal/persistence"
@@ -98,6 +99,8 @@ type Server struct {
 	EnhanceAutoScrapeOnScan func() bool
 	// EnhanceWorkerConcurrency reports the configured enhancement worker limit.
 	EnhanceWorkerConcurrency func() int
+	// QuarkShareTransfer saves a Quark share into the configured drive folder.
+	QuarkShareTransfer func(ctx context.Context, driveID, shareURL, passcode, targetRoot, title string) (*quark.ShareTransferResult, bool, error)
 
 	subtitleCacheMu  sync.Mutex
 	subtitleCache    map[string]subtitleCacheEntry
@@ -330,6 +333,7 @@ func (s *Server) RegisterRoutes(r chi.Router, a *auth.Authenticator) {
 		r.With(applog.QuietRequestLog).Get("/api/enh/status", s.handleEnhStatus)
 		r.With(applog.QuietRequestLog).Get("/api/enh/wall", s.handleEnhWall)
 		r.With(applog.QuietRequestLog).Get("/api/enh/continue", s.handleEnhContinueWatching)
+		r.With(applog.QuietRequestLog).Get("/api/enh/pansou/search", s.handleEnhPanSouSearch)
 		r.With(applog.QuietRequestLog).Get("/api/enh/history", s.handleEnhHistory)
 		r.Delete("/api/enh/history", s.handleEnhHistoryClear)
 		r.Delete("/api/enh/history/{videoId}", s.handleEnhHistoryDeleteOne)
@@ -375,6 +379,7 @@ func (s *Server) RegisterAdminRoutes(r chi.Router) {
 	r.Put("/enh/media/{videoId}/bind", s.handleEnhBindMedia)
 	r.Delete("/enh/media/{videoId}/bind", s.handleEnhUnbindMedia)
 	r.Post("/enh/cache/clean", s.handleEnhCacheClean)
+	r.Post("/enh/pansou/transfer", s.handleEnhPanSouTransfer)
 }
 
 // handleGetTheme 返回当前生效的主题。无需登录。响应永远是

@@ -703,6 +703,29 @@ export type Schemas = {
     danmakuBound: boolean;
     episodeId: string;
   };
+  enhPanSouItem: {
+    note: string;
+    url: string;
+    password: string;
+    datetime: string;
+    source: string;
+  };
+  enhPanSouSearchResponse: {
+    items: Schemas["enhPanSouItem"][];
+    total: number;
+  };
+  enhPanSouTransferRequest: {
+    url: string;
+    password?: string;
+    title?: string;
+  };
+  enhPanSouTransferResponse: {
+    ok: boolean;
+    folderPath: string;
+    folderId: string;
+    savedCount: number;
+    scanScheduled: boolean;
+  };
   enhPendingItem: {
     videoId: string;
     videoTitle: string;
@@ -761,6 +784,9 @@ export type Schemas = {
     danmakuCacheTtl: number;
     danmakuDefaultOn: boolean;
     danmakuOpacity: number;
+    pansouBaseUrl: string;
+    pansouSharecode: string;
+    pansouTargetDir: string;
   };
   enhSettingsUpdate: {
     /** Masked placeholder when configured; write-only. */
@@ -777,6 +803,9 @@ export type Schemas = {
     danmakuCacheTtl?: number;
     danmakuDefaultOn?: boolean;
     danmakuOpacity?: number;
+    pansouBaseUrl?: string;
+    pansouSharecode?: string;
+    pansouTargetDir?: string;
   };
   enhSkip: {
     videoId: string;

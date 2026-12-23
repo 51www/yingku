@@ -22,6 +22,9 @@ const (
 	KeyDanmakuCacheTTL  = "danmaku_cache_ttl"
 	KeyDanmakuDefaultOn = "danmaku_default_on"
 	KeyDanmakuOpacity   = "danmaku_opacity"
+	KeyPanSouBaseURL    = "pansou_base_url"
+	KeyPanSouSharecode  = "pansou_sharecode"
+	KeyPanSouTargetDir  = "pansou_target_dir"
 )
 
 // SecretMask is returned instead of configured secrets. A PUT carrying the
@@ -42,6 +45,9 @@ type Values struct {
 	DanmakuCacheTTL  int
 	DanmakuDefaultOn bool
 	DanmakuOpacity   int
+	PanSouBaseURL    string
+	PanSouSharecode  string
+	PanSouTargetDir  string
 }
 
 // Defaults returns the built-in defaults used when a key is absent.
@@ -56,6 +62,7 @@ func Defaults() Values {
 		DanmakuCacheTTL:  7 * 24 * 60 * 60,
 		DanmakuDefaultOn: true,
 		DanmakuOpacity:   80,
+		PanSouTargetDir:  "影库资源",
 	}
 }
 
@@ -97,6 +104,15 @@ func Parse(raw map[string]string) Values {
 	v := Defaults()
 	if raw == nil {
 		return v
+	}
+	if s, ok := raw[KeyPanSouBaseURL]; ok {
+		v.PanSouBaseURL = s
+	}
+	if s, ok := raw[KeyPanSouSharecode]; ok {
+		v.PanSouSharecode = s
+	}
+	if s, ok := raw[KeyPanSouTargetDir]; ok && strings.TrimSpace(s) != "" {
+		v.PanSouTargetDir = s
 	}
 	if s, ok := raw[KeyTMDBAPIKey]; ok {
 		v.TMDBAPIKey = s
@@ -162,6 +178,12 @@ func (v Values) Validate() error {
 	}
 	if v.DanmakuOpacity < 20 || v.DanmakuOpacity > 100 {
 		return fmt.Errorf("danmakuOpacity must be between 20 and 100")
+	}
+	if s := strings.TrimSpace(v.PanSouBaseURL); s != "" && !validHTTPURL(s) {
+		return fmt.Errorf("pansouBaseUrl must be an http(s) URL")
+	}
+	if s := strings.TrimSpace(v.PanSouTargetDir); s != "" && strings.ContainsAny(s, "\\:*?\"<>|") {
+		return fmt.Errorf("pansouTargetDir contains invalid characters")
 	}
 	return nil
 }

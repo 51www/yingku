@@ -327,6 +327,7 @@ func main() {
 		EnhanceEnabled:           func() bool { return cfg.Enhance.Enabled },
 		EnhanceAutoScrapeOnScan:  func() bool { return cfg.Enhance.AutoScrapeOnScan },
 		EnhanceWorkerConcurrency: func() int { return cfg.Enhance.WorkerConcurrency },
+		QuarkShareTransfer:       app.transferQuarkShare,
 	}
 	app.onTagsChanged = apiServer.InvalidateTagCache
 

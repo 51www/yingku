@@ -3030,6 +3030,47 @@
         }
       }
     },
+    "/admin/api/enh/pansou/transfer": {
+      "post": {
+        "operationId": "post_admin_api_enh_pansou_transfer",
+        "summary": "Transfer PanSou Resource",
+        "tags": [
+          "Management"
+        ],
+        "x-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/enhPanSouTransferRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/enhPanSouTransferResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/api/enh/pending": {
       "get": {
         "operationId": "get_admin_api_enh_pending",
@@ -6662,6 +6703,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/enhMediaDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/enh/pansou/search": {
+      "get": {
+        "operationId": "get_api_enh_pansou_search",
+        "summary": "Search PanSou Resources",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/enhPanSouSearchResponse"
                 }
               }
             }
@@ -14457,6 +14536,15 @@
           },
           "danmakuOpacity": {
             "type": "integer"
+          },
+          "pansouBaseUrl": {
+            "type": "string"
+          },
+          "pansouSharecode": {
+            "type": "string"
+          },
+          "pansouTargetDir": {
+            "type": "string"
           }
         },
         "required": [
@@ -14473,7 +14561,10 @@
           "danmakuMaxItems",
           "danmakuCacheTtl",
           "danmakuDefaultOn",
-          "danmakuOpacity"
+          "danmakuOpacity",
+          "pansouBaseUrl",
+          "pansouSharecode",
+          "pansouTargetDir"
         ]
       },
       "enhSettingsUpdate": {
@@ -14516,6 +14607,15 @@
           },
           "danmakuOpacity": {
             "type": "integer"
+          },
+          "pansouBaseUrl": {
+            "type": "string"
+          },
+          "pansouSharecode": {
+            "type": "string"
+          },
+          "pansouTargetDir": {
+            "type": "string"
           }
         }
       },
@@ -15367,6 +15467,95 @@
           "durationS",
           "progress",
           "updatedAt"
+        ]
+      },
+      "enhPanSouItem": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "datetime": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "note",
+          "url",
+          "password",
+          "datetime",
+          "source"
+        ]
+      },
+      "enhPanSouSearchResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/enhPanSouItem"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "enhPanSouTransferRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "enhPanSouTransferResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "folderPath": {
+            "type": "string"
+          },
+          "folderId": {
+            "type": "string"
+          },
+          "savedCount": {
+            "type": "integer"
+          },
+          "scanScheduled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "folderPath",
+          "folderId",
+          "savedCount",
+          "scanScheduled"
         ]
       }
     },

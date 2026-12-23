@@ -30,6 +30,9 @@ type enhSettingsDTO struct {
 	DanmakuCacheTTL  int     `json:"danmakuCacheTtl"`
 	DanmakuDefaultOn bool    `json:"danmakuDefaultOn"`
 	DanmakuOpacity   int     `json:"danmakuOpacity"`
+	PanSouBaseURL    string  `json:"pansouBaseUrl"`
+	PanSouSharecode  string  `json:"pansouSharecode"`
+	PanSouTargetDir  string  `json:"pansouTargetDir"`
 }
 
 func enhSettingsResponse(v enh.Values) enhSettingsDTO {
@@ -44,6 +47,9 @@ func enhSettingsResponse(v enh.Values) enhSettingsDTO {
 		DanmakuCacheTTL:  v.DanmakuCacheTTL,
 		DanmakuDefaultOn: v.DanmakuDefaultOn,
 		DanmakuOpacity:   v.DanmakuOpacity,
+		PanSouBaseURL:    v.PanSouBaseURL,
+		PanSouSharecode:  v.PanSouSharecode,
+		PanSouTargetDir:  v.PanSouTargetDir,
 	}
 	if strings.TrimSpace(v.TMDBAPIKey) != "" {
 		resp.TMDBAPIKey = enh.SecretMask
@@ -217,6 +223,18 @@ func (s *Server) handleEnhPutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := decodeEnhIntField(raw, "danmakuOpacity", &values.DanmakuOpacity, updates, enh.KeyDanmakuOpacity); err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	if err := decodeEnhStringField(raw, "pansouBaseUrl", &values.PanSouBaseURL, updates, enh.KeyPanSouBaseURL); err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	if err := decodeEnhStringField(raw, "pansouSharecode", &values.PanSouSharecode, updates, enh.KeyPanSouSharecode); err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	if err := decodeEnhStringField(raw, "pansouTargetDir", &values.PanSouTargetDir, updates, enh.KeyPanSouTargetDir); err != nil {
 		writeErr(w, r, http.StatusBadRequest, err)
 		return
 	}

@@ -287,6 +287,8 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await settings.preview();
   await enh.status();
   await enh.continueWatching();
+  await enh.searchPanSou("地球脉动");
+  await enh.transferPanSou({ url: "https://pan.quark.cn/s/abc", password: "", title: "地球脉动" });
   await enh.history();
   await enh.deleteHistory("v1");
   await enh.clearHistory();

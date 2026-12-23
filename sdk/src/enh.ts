@@ -13,6 +13,10 @@ export type EnhBindResult = Schema<"enhBindResult">;
 export type EnhWallItem = Schema<"enhWallItem">;
 export type EnhWallResponse = Schema<"enhWallResponse">;
 export type EnhContinueItem = Schema<"enhContinueItem">;
+export type EnhPanSouItem = Schema<"enhPanSouItem">;
+export type EnhPanSouSearchResponse = Schema<"enhPanSouSearchResponse">;
+export type EnhPanSouTransferRequest = Schema<"enhPanSouTransferRequest">;
+export type EnhPanSouTransferResponse = Schema<"enhPanSouTransferResponse">;
 export type EnhMediaDetail = Schema<"enhMediaDetail">;
 export type EnhSkip = Schema<"enhSkip">;
 export type EnhSkipRequest = Schema<"enhSkipRequest">;
@@ -40,6 +44,8 @@ export function createEnhClient(http: Transport) {
     status: () => http.request<EnhStatus>("/api/enh/status"),
     continueWatching: () => http.request<EnhContinueItem[]>("/api/enh/continue"),
     history: () => http.request<EnhContinueItem[]>("/api/enh/history"),
+    searchPanSou: (q: string) => http.request<EnhPanSouSearchResponse>("/api/enh/pansou/search?q=" + encodeURIComponent(q)),
+    transferPanSou: (body: EnhPanSouTransferRequest) => http.request<EnhPanSouTransferResponse>("/admin/api/enh/pansou/transfer", { method: "POST", body: JSON.stringify(body) }),
     deleteHistory: (videoId: string) => http.request<{ ok: boolean }>("/api/enh/history/" + encodeURIComponent(videoId), { method: "DELETE" }),
     clearHistory: () => http.request<{ ok: boolean }>("/api/enh/history", { method: "DELETE" }),
     tv: (tmdbId: number) => http.request<EnhTvDetail>("/api/enh/tv/" + tmdbId),
