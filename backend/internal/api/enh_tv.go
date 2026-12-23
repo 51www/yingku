@@ -24,14 +24,20 @@ type enhTvEpisodeDTO struct {
 }
 
 type enhTvDetailDTO struct {
-	TMDBID      int               `json:"tmdbId"`
-	Title       string            `json:"title"`
-	Year        int               `json:"year"`
-	Overview    string            `json:"overview"`
-	PosterURL   string            `json:"posterUrl"`
-	BackdropURL string            `json:"backdropUrl"`
-	VoteAverage float64           `json:"voteAverage"`
-	Episodes    []enhTvEpisodeDTO `json:"episodes"`
+	TMDBID        int               `json:"tmdbId"`
+	Title         string            `json:"title"`
+	Year          int               `json:"year"`
+	Overview      string            `json:"overview"`
+	PosterURL     string            `json:"posterUrl"`
+	BackdropURL   string            `json:"backdropUrl"`
+	VoteAverage   float64           `json:"voteAverage"`
+	Episodes      []enhTvEpisodeDTO `json:"episodes"`
+	DoubanRating  float64           `json:"doubanRating"`
+	DoubanURL     string            `json:"doubanUrl"`
+	Genres        []string          `json:"genres"`
+	Directors     []string          `json:"directors"`
+	Actors        []string          `json:"actors"`
+	DoubanSummary string            `json:"doubanSummary"`
 }
 
 func (s *Server) handleEnhTvDetail(w http.ResponseWriter, r *http.Request) {
@@ -75,5 +81,6 @@ func (s *Server) handleEnhTvDetail(w http.ResponseWriter, r *http.Request) {
 			Overview: ep.Overview, MatchStatus: ep.MatchStatus, VoteAverage: ep.VoteAverage,
 		})
 	}
+	s.enrichTvDetail(r, &resp)
 	writeJSON(w, http.StatusOK, resp)
 }

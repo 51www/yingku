@@ -620,6 +620,21 @@ export type Schemas = {
     voteAverage: number;
     popularity: number;
   };
+  enhContinueItem: {
+    videoId: string;
+    title: string;
+    mediaType: string;
+    tmdbId: number;
+    year: number;
+    season: number;
+    episode: number;
+    posterUrl: string;
+    backdropUrl: string;
+    positionS: number;
+    durationS: number;
+    progress: number;
+    updatedAt: number;
+  };
   enhDanmakuBind: {
     videoId: string;
     episodeId: string;
@@ -790,6 +805,12 @@ export type Schemas = {
     backdropUrl: string;
     voteAverage: number;
     episodes: Schemas["enhTvEpisode"][];
+    doubanRating?: number;
+    doubanUrl?: string;
+    genres?: string[];
+    directors?: string[];
+    actors?: string[];
+    doubanSummary?: string;
   };
   enhTvEpisode: {
     videoId: string;

@@ -509,7 +509,7 @@ func main() {
 		exitFatal("listen failed", err, "addr", cfg.Server.Listen)
 	}
 	go func() {
-		applog.Info(ctx, "91 backend listening on "+cfg.Server.Listen, "component", applog.ComponentServer, "addr", cfg.Server.Listen)
+		applog.Info(ctx, "影库后端启动，监听 "+cfg.Server.Listen, "component", applog.ComponentServer, "addr", cfg.Server.Listen)
 		if err := srv.Serve(listener); err != nil && err != http.ErrServerClosed {
 			exitFatal("server error", err, "addr", cfg.Server.Listen)
 		}

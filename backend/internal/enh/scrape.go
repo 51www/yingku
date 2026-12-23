@@ -135,7 +135,8 @@ func (s *Scraper) ScrapeVideo(ctx context.Context, src catalog.EnhVideoSource) S
 	if len(candidates) == 0 {
 		meta := &catalog.EnhMediaMeta{
 			VideoID: src.VideoID, FilePath: src.FileName, StorageID: src.DriveID,
-			MediaType: guessMediaType(parsed), GenresJSON: "[]", MatchStatus: "failed",
+			MediaType: guessMediaType(parsed), Season: parsed.Season, Episode: parsed.Episode,
+			GenresJSON: "[]", MatchStatus: "failed",
 		}
 		if err := s.Catalog.UpsertEnhMediaMeta(ctx, meta); err != nil && result.Error == "" {
 			result.Error = err.Error()

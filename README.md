@@ -1,154 +1,56 @@
-<p align="center">
-  <img width="120" height="120" alt="91" src="https://github.com/user-attachments/assets/5b323c94-bbd3-4dce-bbc8-adc86935b7de" />
-</p>
+# 影库
 
-<p align="center">
-  你的私有视频站 — 聚合多网盘、本地存储与 Telegram，浏览器即点即播
-</p>
+影库是一个面向个人使用的私有影音媒体库：聚合网盘、WebDAV 与本地存储中的影视资源，自动刮削元信息，以海报墙与剧集专辑的方式浏览、选集和播放。
 
-<p align="center">
-  <a href="#功能特性">功能特性</a> ·
-  <a href="#界面预览">界面预览</a> ·
-  <a href="#快速开始">快速开始</a> ·
-  <a href="#文档">文档</a> ·
-  <a href="#捐赠">捐赠</a>
-</p>
+## 主要能力
 
-## 功能特性
+- **媒体库首页**：海报墙、Hero 推荐、继续观看、类型/排序/搜索
+- **剧集专辑**：同剧多集自动聚合，展示封面、简介、季集选集，点击选集播放
+- **元信息刮削**：TMDB 自动匹配，支持待整理与手动改绑；剧集详情补充豆瓣评分、类型、导演、主演与简介
+- **沉浸式播放器**：自研控制栏、进度记忆、字幕自动获取与轨道切换、自动播放下一集
+- **单集片头片尾**：播放器内按集标记、应用到整季、跳过提示
+- **弹幕**：LogVar / 弹弹Play 协议自动匹配并加载，canvas 渲染，支持透明度/字号/速度/行数/显示区域/屏蔽词，超密自动丢弃避免遮挡
+- **多存储接入**：115、夸克、PikPak、123、WoPan、139、光鸭、OneDrive、Google Drive、WebDAV、本地存储等（沿用原后端能力）
 
-- **多源片库** — 支持 115、夸克、PikPak、123、联通、移动、光鸭、OneDrive、Google Drive、WebDAV、本地存储及站内上传/直链下载，见 [凭证指南](docs/DRIVE_CREDENTIALS.md)
-- **低带宽播放** — 支持主流网盘原画 302 直链与云端兼容播放，降低服务器带宽占用，见 [播放链路](docs/CLOUD_PLAYBACK.md)
-- **短视频与推荐** — 抖音风格刷片模式，支持个性化推荐、点赞屏蔽与本轮已看去重，见 [推荐机制](docs/RECOMMENDATIONS.md)
-- **整理与去重** — 定时扫盘清理、自动生成封面与预览（支持 GPU 加速）及多层智能去重，见 [去重体系](docs/DEDUP.md)
-- **接入 Telegram** — 后台直连机器人接收视频并转存云盘，内置 `yt-dlp` 解析外部视频链接，见 [配置指南](docs/TELEGRAM.md)
-- **爬虫脚本** — 支持导入自定义 Python 爬虫脚本，协议见 [crawler.v3](docs/CRAWLER_PROTOCOL.md)
-- **分享与三屏** — 支持"看完即焚"一次性分享链接，桌面端竖屏支持三屏对比画面
-- **多前端与备份** — 内置两套官方前端可一键切换，支持 [自定义前端](docs/CUSTOM_FRONTEND.md) 与在线备份迁移
+## 目录结构
 
-## 界面预览
-
-<table>
-  <tr>
-    <td width="50%"><img src="ReadMeImage/home.webp" alt="首页" width="100%" /></td>
-    <td width="50%"><img src="ReadMeImage/player.webp" alt="视频播放页" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center">首页</td>
-    <td align="center">视频播放页</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="ReadMeImage/admin.webp" alt="管理后台" width="100%" /></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">管理后台</td>
-  </tr>
-</table>
-
-## 快速开始
-
-支持 Linux `amd64` / `arm64`，部署完成后访问 `http://<服务器IP>:9191/`，按页面引导创建管理员账号。
-
-### 一键安装脚本（推荐）
-
-```bash
-sudo apt update && sudo apt install -y curl ca-certificates
-curl -fsSL https://raw.githubusercontent.com/nianzhibai/91/main/install.sh -o install.sh
-sudo bash install.sh
+```text
+backend/         Go 后端（API、媒体代理、网盘/扫描/刮削增强）
+web/             前端（Vite + React 19 + TypeScript + ArtPlayer）
+demo/            UI 视觉样张（静态页面，可直接打开）
+docs/            需求、UI 规范、里程碑、开发基线与进度
+scripts/ tests/  构建脚本与契约/部署测试
 ```
 
-常用管理命令（更多见 `91 --help`）：
+## 本地运行
+
+需要 Go 1.27.3、Node.js 24.22.1（依赖已在 `backend/vendor/` 与各 `package-lock.json` 固定）。
 
 ```bash
-91                  # 打开管理菜单
-91 start            # 启动（同样支持 stop / restart / status / logs）
-91 update           # 更新到最新版本
-91 frontend status  # 管理前端版本
-91 reset-password   # 重置密码
-91 uninstall        # 卸载
+# 后端（默认读取 backend/config.yaml，示例见 backend/config.example.yaml）
+cd backend && go run ./cmd/server
+
+# 前端开发（/api、/admin/api、/p 代理到后端）
+cd web && npm ci && BACKEND_PORT=9192 npm run dev
 ```
 
-### Docker 部署
+本地开发时后端配置 `server.listen: "127.0.0.1:9192"`，打开 `http://localhost:9191`。首次启动在页面创建管理员账号，在后台「存储」中添加网盘/WebDAV，等待扫盘与刮削完成后即可在海报墙浏览。
 
-```bash
-mkdir -p 91 && cd 91
-curl -fsSL https://raw.githubusercontent.com/nianzhibai/91/main/91-docker.sh -o 91-docker.sh
-bash 91-docker.sh install
-```
+## 配置
 
-常用管理命令：
-
-```bash
-bash 91-docker.sh update           # 更新镜像并重建容器
-bash 91-docker.sh gpu              # 配置 GPU 硬件加速
-bash 91-docker.sh frontend status  # 管理前端版本
-bash 91-docker.sh reset-password   # 重置密码
-bash 91-docker.sh uninstall        # 卸载
-docker compose logs -f             # 查看日志
-```
-
-## 数据默认位置
-
-| 类型 | 一键安装 | Docker Compose |
-| --- | --- | --- |
-| 配置文件 | `/opt/91/config.yaml` | `<部署目录>/data/config.yaml` |
-| 数据库 | `/opt/91/data/91.db` | `<部署目录>/data/91.db` |
-| Telegram 视频 | `/opt/91/data/telegram/library/` | `<部署目录>/data/telegram/library/` |
-| 数据目录 | `/opt/91/data/` | `<部署目录>/data/` |
-
-目录迁移、GPU 加速、源码部署与旧部署升级见 [后端文档](backend/README.md)。
-
-## 特色说明
-
-### 一次性分享
-
-> 链接首次成功领取后即失效，领取者无需登录即可播放该视频
-
-<img src="ReadMeImage/share.webp" alt="一次性分享" width="100%" />
-
-### 三屏画面
-
-> 仅支持桌面端竖屏视频（通过服务器中转播放）
-
-<table>
-  <tr>
-    <td width="50%"><img src="ReadMeImage/single-screen.webp" alt="单屏画面" width="100%" /></td>
-    <td width="50%"><img src="ReadMeImage/triple-screen.webp" alt="三屏画面" width="100%" /></td>
-  </tr>
-  <tr>
-    <td align="center">单屏画面</td>
-    <td align="center">三屏画面</td>
-  </tr>
-</table>
+- 启动级配置：`backend/config.yaml`（参考 `backend/config.example.yaml`），其中 `enhance.enabled` 为影库增强总开关。
+- 运行期增强配置：访问 `/wall/manage`（管理员）配置 TMDB Key、LogVar 地址/Token；接口为 `/admin/api/enh/settings`，密钥只写不读。
+- 数据库沿用数据目录下的单一 SQLite 文件（WAL + busy_timeout），增强数据存放在 `enh_*` 表。
 
 ## 文档
 
-- [文档索引](docs/README.md) — 完整指南、扩展协议与运行机制
-- [后端文档](backend/README.md) — 本地开发、源码部署、旧部署升级与 GPU 加速
-- [网盘凭证](docs/DRIVE_CREDENTIALS.md) · [Telegram 与 yt-dlp](docs/TELEGRAM.md) · [在线播放链路](docs/CLOUD_PLAYBACK.md)
-- [前端版本与发布](docs/FRONTEND_RELEASES.md) · [自定义前端](docs/CUSTOM_FRONTEND.md) · [爬虫协议](docs/CRAWLER_PROTOCOL.md)
+- [需求与背景](docs/背景说明.md)
+- [UI 风格规范](docs/UI风格规范.md)
+- [里程碑与验收标准](docs/里程碑与验收标准.md)
+- [开发基线](docs/开发基线.md)
+- [实施进度](docs/实施进度.md)
 
-## 使用须知
+## 说明
 
-- **本项目仅面向个人私有部署，请遵守法律法规**
-- 基于 [MIT License](LICENSE) 开源
-
-## 致谢
-
-- [Cli-Proxy-API-Management-Center](https://github.com/router-for-me/Cli-Proxy-API-Management-Center) — 参考页面设计
-- [ArtPlayer](https://github.com/zhw2590582/ArtPlayer) — 播放器
-- [td](https://github.com/gotd/td) — Telegram 客户端库
-- [OpenList](https://github.com/OpenListTeam/OpenList) — 参考部分网盘接口
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — 外链视频解析
-
-## 捐赠
-
-如果你喜欢这个项目，欢迎 [支持](https://91-sponsors.nianzhibai.workers.dev/)，感谢你的支持
-
-<p>
-  <a href="https://91-sponsors.nianzhibai.workers.dev/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://91-sponsors.nianzhibai.workers.dev/badge-dark.svg" />
-      <img alt="捐赠记录" src="https://91-sponsors.nianzhibai.workers.dev/badge.svg" />
-    </picture>
-  </a>
-</p>
+- 本项目仅面向个人私有部署，请遵守所在地法律法规，仅管理自己拥有合法权利的内容。
+- 项目基于 MIT License 开源，界面与文档中的项目名称统一为「影库」。

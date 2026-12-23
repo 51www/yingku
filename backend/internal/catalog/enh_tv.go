@@ -54,3 +54,55 @@ func (c *Catalog) ListEnhTvEpisodes(ctx context.Context, tmdbID int) ([]EnhTvEpi
 	}
 	return out, nil
 }
+
+// ListEnhVideosInDir returns visible videos in one drive directory so unmatched
+// series episodes can be grouped for a detail page.
+func (c *Catalog) ListEnhVideosInDir(ctx context.Context, driveID, dirPath string) ([]EnhVideoSource, error) {
+	if c == nil || c.db == nil {
+		return nil, fmt.Errorf("catalog: database is not open")
+	}
+	rows, err := c.db.QueryContext(ctx, `
+		SELECT id, COALESCE(drive_id, ''), COALESCE(file_name, ''), COALESCE(title, ''), COALESCE(dir_path, ''), COALESCE(published_at, 0)
+		  FROM videos WHERE COALESCE(hidden, 0) = 0 AND drive_id = ? AND COALESCE(dir_path, '') = ?
+		 ORDER BY published_at ASC, id ASC`, driveID, dirPath)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: list enh videos in dir: %w", err)
+	}
+	defer rows.Close()
+	out := []EnhVideoSource{}
+	for rows.Next() {
+		var item EnhVideoSource
+		if err := rows.Scan(&item.VideoID, &item.DriveID, &item.FileName, &item.Title, &item.DirPath, &item.Published); err != nil {
+			return nil, fmt.Errorf("catalog: scan enh videos in dir: %w", err)
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("catalog: iterate enh videos in dir: %w", err)
+	}
+	return out, nil
+}
+
+// ListEnhVideosInDirPrefix returns visible videos under a directory prefix.
+func (c *Catalog) ListEnhVideosInDirPrefix(ctx context.Context, driveID, dirPrefix string) ([]EnhVideoSource, error) {
+	if c == nil || c.db == nil {
+		return nil, fmt.Errorf("catalog: database is not open")
+	}
+	rows, err := c.db.QueryContext(ctx, `
+		SELECT id, COALESCE(drive_id, ''), COALESCE(file_name, ''), COALESCE(title, ''), COALESCE(dir_path, ''), COALESCE(published_at, 0)
+		  FROM videos WHERE COALESCE(hidden, 0) = 0 AND drive_id = ? AND COALESCE(dir_path, '') LIKE ? || '%'
+		 ORDER BY published_at ASC, id ASC`, driveID, dirPrefix)
+	if err != nil {
+		return nil, fmt.Errorf("catalog: list enh videos in dir prefix: %w", err)
+	}
+	defer rows.Close()
+	out := []EnhVideoSource{}
+	for rows.Next() {
+		var item EnhVideoSource
+		if err := rows.Scan(&item.VideoID, &item.DriveID, &item.FileName, &item.Title, &item.DirPath, &item.Published); err != nil {
+			return nil, fmt.Errorf("catalog: scan enh videos in prefix: %w", err)
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}

@@ -1,0 +1,154 @@
+package api
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/nianzhibai/91/backend/internal/catalog"
+	"github.com/nianzhibai/91/backend/internal/enh"
+)
+
+func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if s.enhDisabled(w, r) {
+		return
+	}
+	videoID := strings.TrimSpace(chi.URLParam(r, "videoId"))
+	if videoID == "" {
+		writeErr(w, r, http.StatusBadRequest, errors.New("videoId is required"))
+		return
+	}
+	values, err := s.currentEnhValues(r)
+	if err != nil {
+		writeServiceUnavailable(w, r, "read enhancement settings", err)
+		return
+	}
+	meta, metaErr := s.Catalog.GetEnhMediaMeta(r.Context(), videoID)
+	if metaErr != nil && metaErr != sql.ErrNoRows {
+		writeServiceUnavailable(w, r, "load enhancement metadata", metaErr)
+		return
+	}
+	if meta != nil && meta.MediaType == "tv" && meta.TMDBID > 0 {
+		episodes, err := s.Catalog.ListEnhTvEpisodes(r.Context(), meta.TMDBID)
+		if err != nil {
+			writeServiceUnavailable(w, r, "list series episodes", err)
+			return
+		}
+		if len(episodes) > 0 {
+			resp := enhTvDetailDTO{
+				TMDBID: meta.TMDBID, Title: meta.TitleCN, Year: meta.Year, Overview: meta.Overview,
+				PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath),
+				BackdropURL: enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath),
+				VoteAverage: meta.VoteAverage, Episodes: make([]enhTvEpisodeDTO, 0, len(episodes)),
+			}
+			if resp.Title == "" {
+				resp.Title = meta.TitleOriginal
+			}
+			for _, ep := range episodes {
+				resp.Episodes = append(resp.Episodes, enhTvEpisodeDTO{
+					VideoID: ep.VideoID, Season: ep.Season, Episode: ep.Episode, Title: ep.Title,
+					VideoTitle: ep.VideoTitle, FileName: ep.FileName, Overview: ep.Overview,
+					MatchStatus: ep.MatchStatus, VoteAverage: ep.VoteAverage,
+				})
+			}
+			s.enrichTvDetail(r, &resp)
+			writeJSON(w, http.StatusOK, resp)
+			return
+		}
+	}
+	sources, err := s.Catalog.EnhScrapeSources(r.Context(), "video", videoID, 1)
+	if err != nil || len(sources) == 0 {
+		writeErr(w, r, http.StatusNotFound, errors.New("video not found"))
+		return
+	}
+	src := sources[0]
+	dirVideos, err := s.Catalog.ListEnhVideosInDir(r.Context(), src.DriveID, src.DirPath)
+	if err != nil {
+		writeServiceUnavailable(w, r, "list series videos", err)
+		return
+	}
+	// If this directory is a season folder (e.g. 地球脉动 第二季), include sibling
+	// season directories under the same parent show folder.
+	trimmedDir := strings.Trim(src.DirPath, "/")
+	segments := strings.Split(trimmedDir, "/")
+	if len(segments) > 0 && reSeasonSuffix.MatchString(strings.TrimSpace(segments[len(segments)-1])) {
+		parent := strings.Join(segments[:len(segments)-1], "/")
+		if parent != "" {
+			if sibling, err := s.Catalog.ListEnhVideosInDirPrefix(r.Context(), src.DriveID, parent+"/"); err == nil && len(sibling) > 0 {
+				dirVideos = sibling
+			}
+		}
+	}
+	if len(dirVideos) == 0 {
+		dirVideos = []catalog.EnhVideoSource{src}
+	}
+	resp := enhTvDetailDTO{TMDBID: 0, Episodes: make([]enhTvEpisodeDTO, 0, len(dirVideos))}
+	title := seriesTitleFromDir(src.DirPath)
+	if meta != nil {
+		resp.Year = meta.Year
+		resp.Overview = meta.Overview
+		resp.VoteAverage = meta.VoteAverage
+		resp.PosterURL = enh.TMDBImageURL(values.TMDBImageBase, "w500", meta.PosterPath)
+		resp.BackdropURL = enh.TMDBImageURL(values.TMDBImageBase, "w1280", meta.BackdropPath)
+		if strings.TrimSpace(meta.TitleCN) != "" {
+			title = meta.TitleCN
+		}
+	}
+	resp.Title = title
+	type itemWithOrder struct {
+		ep     enhTvEpisodeDTO
+		season int
+		number int
+	}
+	ordered := make([]itemWithOrder, 0, len(dirVideos))
+	for _, v := range dirVideos {
+		raw := strings.TrimSpace(v.FileName)
+		if raw == "" {
+			raw = v.Title
+		}
+		parsed := enh.ParseFileName(raw)
+		ep := enhTvEpisodeDTO{
+			VideoID: v.VideoID, Season: parsed.Season, Episode: parsed.Episode,
+			Title: v.Title, VideoTitle: v.Title, FileName: v.FileName, MatchStatus: "pending",
+		}
+		if ep.Title == "" {
+			ep.Title = raw
+		}
+		ordered = append(ordered, itemWithOrder{ep: ep, season: parsed.Season, number: parsed.Episode})
+	}
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].season != ordered[j].season {
+			return ordered[i].season < ordered[j].season
+		}
+		if ordered[i].number != ordered[j].number {
+			return ordered[i].number < ordered[j].number
+		}
+		return ordered[i].ep.FileName < ordered[j].ep.FileName
+	})
+	for _, item := range ordered {
+		if item.ep.Season == 0 {
+			item.ep.Season = 1
+		}
+		resp.Episodes = append(resp.Episodes, item.ep)
+	}
+	s.enrichTvDetail(r, &resp)
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func seriesTitleFromDir(dirPath string) string {
+	segments := strings.Split(strings.Trim(dirPath, "/"), "/")
+	if len(segments) == 0 {
+		return "未命名剧集"
+	}
+	last := strings.TrimSpace(segments[len(segments)-1])
+	last = strings.TrimSpace(reSeasonSuffix.ReplaceAllString(last, ""))
+	if last == "" {
+		return "未命名剧集"
+	}
+	return last
+}

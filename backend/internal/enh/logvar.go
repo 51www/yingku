@@ -9,13 +9,13 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// DanmakuItem is the normalized wire shape sent to the player.
 type DanmakuItem struct {
 	Time  float64 `json:"time"`
 	Mode  int     `json:"mode"`
@@ -23,7 +23,6 @@ type DanmakuItem struct {
 	Text  string  `json:"text"`
 }
 
-// EpisodeCandidate is one LogVar search result for binding.
 type EpisodeCandidate struct {
 	EpisodeID    string `json:"episodeId"`
 	AnimeID      string `json:"animeId"`
@@ -33,8 +32,12 @@ type EpisodeCandidate struct {
 	DanmakuCount int    `json:"danmakuCount"`
 }
 
-// LogVarClient proxies the self-hosted LogVar service. The token is only sent
-// server-side.
+type AnimeCandidate struct {
+	AnimeID      string
+	AnimeTitle   string
+	EpisodeCount int
+}
+
 type LogVarClient struct {
 	baseURL    string
 	token      string
@@ -46,19 +49,58 @@ func NewLogVarClient(baseURL, token string, timeoutSeconds int) *LogVarClient {
 		timeoutSeconds = 8
 	}
 	return &LogVarClient{
-		baseURL:    strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		baseURL:    strings.TrimSpace(baseURL),
 		token:      strings.TrimSpace(token),
 		httpClient: &http.Client{Timeout: time.Duration(timeoutSeconds) * time.Second},
 	}
 }
 
+func buildLogVarURL(base, path string, params url.Values) (string, error) {
+	u, err := url.Parse(base)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return "", fmt.Errorf("logvar: base url is invalid")
+	}
+	p, q, _ := strings.Cut(path, "?")
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	u.Path = strings.TrimRight(u.Path, "/") + p
+	if q != "" {
+		if extra, err := url.ParseQuery(q); err == nil {
+			for k, values := range extra {
+				for _, v := range values {
+					u.Query().Add(k, v)
+				}
+			}
+		}
+	}
+	// url.Query returns a copy; merge explicitly.
+	merged := u.Query()
+	if q != "" {
+		if extra, err := url.ParseQuery(q); err == nil {
+			for k, values := range extra {
+				for _, v := range values {
+					merged.Add(k, v)
+				}
+			}
+		}
+	}
+	for k, values := range params {
+		for _, v := range values {
+			merged.Set(k, v)
+		}
+	}
+	u.RawQuery = merged.Encode()
+	return u.String(), nil
+}
+
 func (c *LogVarClient) get(ctx context.Context, path string, params url.Values) ([]byte, error) {
-	if c == nil || c.baseURL == "" {
+	if c == nil || strings.TrimSpace(c.baseURL) == "" {
 		return nil, fmt.Errorf("logvar: base url is not configured")
 	}
-	endpoint := c.baseURL + path
-	if len(params) > 0 {
-		endpoint += "?" + params.Encode()
+	endpoint, err := buildLogVarURL(c.baseURL, path, params)
+	if err != nil {
+		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -97,7 +139,7 @@ func decodeJSONAny(data []byte) (any, error) {
 	return root, nil
 }
 
-func findMapList(root any) []map[string]any {
+func extractMapList(root any) []map[string]any {
 	if arr, ok := root.([]any); ok {
 		out := make([]map[string]any, 0, len(arr))
 		for _, item := range arr {
@@ -111,9 +153,9 @@ func findMapList(root any) []map[string]any {
 	if !ok {
 		return nil
 	}
-	for _, key := range []string{"episodes", "data", "results", "animes", "list", "items", "comments", "danmaku"} {
+	for _, key := range []string{"animes", "data", "results", "list", "items", "episodes", "comments"} {
 		if value, exists := m[key]; exists {
-			if found := findMapList(value); len(found) > 0 {
+			if found := extractMapList(value); len(found) > 0 {
 				return found
 			}
 		}
@@ -153,39 +195,300 @@ func anyInt(m map[string]any, keys ...string) int {
 	return 0
 }
 
-// SearchEpisodes calls LogVar /search and extracts candidate episodes
-// defensively across common response envelopes.
+var (
+	reCleanBracket = regexp.MustCompile("【[^】]*】|\\[[^\\]]*\\]")
+	reCleanYear    = regexp.MustCompile("\\(\\d{4}\\)")
+	reCleanNoise   = regexp.MustCompile("(?i)(在线观看|免费观看|高清版?|超清|蓝光|完整版|未删减版?|国语版?|粤语版?|中字版?|更新至第?\\s*[\\d一二三四五六七八九十百零〇两]+\\s*[集话]|共\\s*[\\d一二三四五六七八九十百零〇两]+\\s*[集话]|全\\s*[\\d一二三四五六七八九十百零〇两]+\\s*[集话])")
+	reCleanFrom    = regexp.MustCompile("(?i)\\s*from\\s+\\w+\\s*$")
+)
+
+func CleanAnimeTitle(title string) string {
+	s := strings.TrimSpace(title)
+	s = reCleanBracket.ReplaceAllString(s, "")
+	s = reCleanYear.ReplaceAllString(s, "")
+	s = reCleanFrom.ReplaceAllString(s, "")
+	s = reCleanNoise.ReplaceAllString(s, " ")
+	s = strings.Join(strings.Fields(s), " ")
+	return strings.TrimSpace(s)
+}
+
+func SearchAnimeCandidates(keyword string) []string {
+	out := []string{}
+	add := func(v string) {
+		s := strings.Join(strings.Fields(CleanAnimeTitle(v)), " ")
+		if s == "" || len([]rune(s)) > 60 {
+			return
+		}
+		for _, existing := range out {
+			if existing == s {
+				return
+			}
+		}
+		out = append(out, s)
+	}
+	raw := strings.TrimSpace(keyword)
+	if raw == "" {
+		return out
+	}
+	add(raw)
+	parsed := ParseFileName(raw)
+	if parsed.Query != "" {
+		add(parsed.Query)
+	}
+	parts := regexp.MustCompile("[-–—|｜/\\\\·]+").Split(raw, -1)
+	sort.SliceStable(parts, func(i, j int) bool { return len([]rune(parts[i])) > len([]rune(parts[j])) })
+	for _, part := range parts {
+		add(part)
+	}
+	add(raw)
+	if len(out) > 6 {
+		out = out[:6]
+	}
+	return out
+}
+
+func (c *LogVarClient) SearchAnime(ctx context.Context, keyword string) ([]AnimeCandidate, error) {
+	for _, kw := range SearchAnimeCandidates(keyword) {
+		params := url.Values{}
+		params.Set("keyword", kw)
+		data, err := c.get(ctx, "/api/v2/search/anime", params)
+		if err != nil {
+			return nil, err
+		}
+		root, err := decodeJSONAny(data)
+		if err != nil {
+			return nil, fmt.Errorf("logvar: decode anime search: %w", err)
+		}
+		list := extractMapList(root)
+		out := make([]AnimeCandidate, 0, len(list))
+		for _, m := range list {
+			a := AnimeCandidate{
+				AnimeID:      anyString(m, "animeId", "anime_id", "id"),
+				AnimeTitle:   anyString(m, "animeTitle", "animeName", "title", "name"),
+				EpisodeCount: anyInt(m, "episodeCount", "episode_count"),
+			}
+			if a.AnimeTitle != "" {
+				out = append(out, a)
+			}
+		}
+		if len(out) > 0 {
+			return out, nil
+		}
+	}
+	return []AnimeCandidate{}, nil
+}
+
+func parseEpisodesFromAnimeMaps(list []map[string]any) []EpisodeCandidate {
+	out := []EpisodeCandidate{}
+	for _, anime := range list {
+		animeTitle := anyString(anime, "animeTitle", "title", "name")
+		animeID := anyString(anime, "animeId", "id")
+		var episodeList []map[string]any
+		if raw, ok := anime["episodes"]; ok {
+			if arr, ok := raw.([]any); ok {
+				for _, item := range arr {
+					if m, ok := item.(map[string]any); ok {
+						episodeList = append(episodeList, m)
+					}
+				}
+			}
+		}
+		if len(episodeList) == 0 {
+			episodeList = []map[string]any{anime}
+		}
+		for _, m := range episodeList {
+			candidate := EpisodeCandidate{
+				EpisodeID:    anyString(m, "episodeId", "episode_id", "id"),
+				AnimeID:      animeID,
+				AnimeTitle:   animeTitle,
+				EpisodeTitle: anyString(m, "episodeTitle", "episodeTitle", "title", "name"),
+				Provider:     anyString(m, "source", "provider", "from"),
+				DanmakuCount: anyInt(m, "danmakuCount", "commentCount", "count"),
+			}
+			if candidate.EpisodeID == "" {
+				continue
+			}
+			if candidate.EpisodeTitle == "" {
+				candidate.EpisodeTitle = candidate.AnimeTitle
+			}
+			if candidate.Provider == "" {
+				candidate.Provider = "logvar"
+			}
+			out = append(out, candidate)
+		}
+	}
+	return out
+}
+
+// SearchEpisodes calls the dandanplay-compatible LogVar episodes endpoint and
+// flattens nested episodes so they can be shown in the manual bind panel.
 func (c *LogVarClient) SearchEpisodes(ctx context.Context, query string) ([]EpisodeCandidate, error) {
+	keyword := CleanAnimeTitle(query)
+	if keyword == "" {
+		keyword = strings.TrimSpace(query)
+	}
 	params := url.Values{}
-	params.Set("anime", query)
-	data, err := c.get(ctx, "/search", params)
+	params.Set("anime", keyword)
+	data, err := c.get(ctx, "/api/v2/search/episodes", params)
 	if err != nil {
 		return nil, err
 	}
 	root, err := decodeJSONAny(data)
 	if err != nil {
-		return nil, fmt.Errorf("logvar: decode search: %w", err)
+		return nil, fmt.Errorf("logvar: decode episodes: %w", err)
 	}
-	list := findMapList(root)
-	out := make([]EpisodeCandidate, 0, len(list))
-	for _, m := range list {
-		candidate := EpisodeCandidate{
-			EpisodeID:    anyString(m, "episodeId", "episode_id", "id"),
-			AnimeID:      anyString(m, "animeId", "anime_id"),
-			AnimeTitle:   anyString(m, "animeTitle", "animeName", "anime", "title"),
-			EpisodeTitle: anyString(m, "episodeTitle", "episodeName", "name"),
-			Provider:     anyString(m, "source", "provider", "from"),
-			DanmakuCount: anyInt(m, "danmakuCount", "danmaku_count", "commentCount", "count"),
+	return parseEpisodesFromAnimeMaps(extractMapList(root)), nil
+}
+
+var reEpisodeNumber = regexp.MustCompile("第\\s*0*(\\d+)\\s*[集话話]")
+var reEpisodeTail = regexp.MustCompile("(?i)(?:^|[\\s._-])(?:ep?|e)0*(\\d{1,4})(?:[\\s._-]|$)|(?:^|[\\s._-])0*(\\d{1,4})\\s*$")
+
+func ExtractEpisodeNumber(value string) int {
+	if m := reEpisodeNumber.FindStringSubmatch(value); len(m) > 1 {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			return n
 		}
-		if candidate.EpisodeID == "" {
+	}
+	if m := reEpisodeTail.FindStringSubmatch(value); len(m) > 0 {
+		for _, group := range m[1:] {
+			if group == "" {
+				continue
+			}
+			if n, err := strconv.Atoi(group); err == nil {
+				return n
+			}
+		}
+	}
+	return 0
+}
+
+func scoreAnimeCandidate(a AnimeCandidate, key string, wanted int) int {
+	name := CleanAnimeTitle(a.AnimeTitle)
+	score := 0
+	if name == key {
+		score += 100
+	} else if strings.Contains(name, key) || strings.Contains(key, name) {
+		score += 40
+	}
+	if regexp.MustCompile("解说|预告|花絮|片段|混剪|剪辑").MatchString(name) {
+		score -= 80
+	}
+	if wanted > 0 && a.EpisodeCount > 0 {
+		if wanted <= a.EpisodeCount {
+			score += 20
+		} else {
+			score -= 30
+		}
+	}
+	return score
+}
+
+// ResolvedDanmaku is the result of automatic title episode resolution.
+type ResolvedDanmaku struct {
+	AnimeID         string
+	AnimeTitle      string
+	EpisodeID       string
+	EpisodeTitle    string
+	Items           []DanmakuItem
+	WantedEpisode   int
+	EpisodeFromHint bool
+}
+
+// ResolveByTitle searches LogVar by cleaned title and episode number, then
+// loads and normalizes comments for the matched episode.
+func (c *LogVarClient) ResolveByTitle(ctx context.Context, title string, season int, episode int) (*ResolvedDanmaku, error) {
+	keyword := CleanAnimeTitle(title)
+	if keyword == "" {
+		return nil, fmt.Errorf("logvar: empty title")
+	}
+	if season > 0 && !strings.Contains(keyword, "季") {
+		keyword = keyword + " 第" + ChineseNumeral(season) + "季"
+	}
+	animes, err := c.SearchAnime(ctx, keyword)
+	if err != nil {
+		return nil, err
+	}
+	if len(animes) == 0 {
+		return nil, fmt.Errorf("logvar: no anime matched")
+	}
+	key := CleanAnimeTitle(keyword)
+	sort.SliceStable(animes, func(i, j int) bool {
+		return scoreAnimeCandidate(animes[i], key, episode) > scoreAnimeCandidate(animes[j], key, episode)
+	})
+	if len(animes) > 3 {
+		animes = animes[:3]
+	}
+	var fallback *EpisodeCandidate
+	var fallbackAnime AnimeCandidate
+	for _, anime := range animes {
+		episodes, err := c.episodesForAnime(ctx, anime)
+		if err != nil || len(episodes) == 0 {
 			continue
 		}
-		if candidate.EpisodeTitle == "" {
-			candidate.EpisodeTitle = candidate.AnimeTitle
+		if fallback == nil {
+			chosen := episodes[0]
+			if episode >= 1 && episode <= len(episodes) {
+				chosen = episodes[episode-1]
+			}
+			fallback = &chosen
+			fallbackAnime = anime
 		}
-		out = append(out, candidate)
+		if episode > 0 {
+			for _, ep := range episodes {
+				if ExtractEpisodeNumber(ep.EpisodeTitle) == episode {
+					items, err := c.FetchDanmaku(ctx, ep.EpisodeID)
+					if err != nil || len(items) == 0 {
+						continue
+					}
+					return &ResolvedDanmaku{AnimeID: anime.AnimeID, AnimeTitle: anime.AnimeTitle, EpisodeID: ep.EpisodeID, EpisodeTitle: ep.EpisodeTitle, Items: items, WantedEpisode: episode, EpisodeFromHint: true}, nil
+				}
+			}
+		}
 	}
-	return out, nil
+	if fallback == nil {
+		return nil, fmt.Errorf("logvar: no episodes found")
+	}
+	items, err := c.FetchDanmaku(ctx, fallback.EpisodeID)
+	if err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return nil, fmt.Errorf("logvar: no comments")
+	}
+	return &ResolvedDanmaku{AnimeID: fallbackAnime.AnimeID, AnimeTitle: fallbackAnime.AnimeTitle, EpisodeID: fallback.EpisodeID, EpisodeTitle: fallback.EpisodeTitle, Items: items, WantedEpisode: episode, EpisodeFromHint: false}, nil
+}
+
+func (c *LogVarClient) episodesForAnime(ctx context.Context, anime AnimeCandidate) ([]EpisodeCandidate, error) {
+	params := url.Values{}
+	params.Set("anime", CleanAnimeTitle(anime.AnimeTitle))
+	data, err := c.get(ctx, "/api/v2/search/episodes", params)
+	if err != nil {
+		return nil, err
+	}
+	root, err := decodeJSONAny(data)
+	if err != nil {
+		return nil, err
+	}
+	list := extractMapList(root)
+	// Prefer the entry matching animeId, otherwise exact/loose title.
+	var matching []map[string]any
+	for _, item := range list {
+		if anime.AnimeID != "" && anyString(item, "animeId", "id") == anime.AnimeID {
+			matching = append(matching, item)
+		}
+	}
+	if len(matching) == 0 {
+		key := CleanAnimeTitle(anime.AnimeTitle)
+		for _, item := range list {
+			if CleanAnimeTitle(anyString(item, "animeTitle", "title", "name")) == key {
+				matching = append(matching, item)
+			}
+		}
+	}
+	if len(matching) == 0 {
+		matching = list
+	}
+	return parseEpisodesFromAnimeMaps(matching), nil
 }
 
 func normalizeColor(raw string) string {
@@ -248,9 +551,6 @@ func mapToDanmakuItem(m map[string]any) (DanmakuItem, bool) {
 	return DanmakuItem{Time: normalizeTime(seconds), Mode: mode, Color: normalizeColor(colorRaw), Text: text}, true
 }
 
-// NormalizeDanmaku converts raw items to the unified shape: sorted by time,
-// time in seconds (2 decimals), mode 1/4/5, #RRGGBB color, non-empty text and an
-// optional uniform sample cap.
 func NormalizeDanmaku(items []DanmakuItem, maxItems int) []DanmakuItem {
 	out := make([]DanmakuItem, 0, len(items))
 	for _, item := range items {
@@ -281,11 +581,11 @@ func NormalizeDanmaku(items []DanmakuItem, maxItems int) []DanmakuItem {
 	return out
 }
 
-// FetchDanmaku calls LogVar /danmaku?id=episodeId and normalizes the result.
+// FetchDanmaku calls /api/v2/comment/{episodeId}?format=json.
 func (c *LogVarClient) FetchDanmaku(ctx context.Context, episodeID string) ([]DanmakuItem, error) {
 	params := url.Values{}
-	params.Set("id", episodeID)
-	data, err := c.get(ctx, "/danmaku", params)
+	params.Set("format", "json")
+	data, err := c.get(ctx, "/api/v2/comment/"+url.PathEscape(episodeID), params)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +593,7 @@ func (c *LogVarClient) FetchDanmaku(ctx context.Context, episodeID string) ([]Da
 	if err != nil {
 		return nil, fmt.Errorf("logvar: decode danmaku: %w", err)
 	}
-	list := findMapList(root)
+	list := extractMapList(root)
 	items := make([]DanmakuItem, 0, len(list))
 	for _, m := range list {
 		if item, ok := mapToDanmakuItem(m); ok {
@@ -301,4 +601,20 @@ func (c *LogVarClient) FetchDanmaku(ctx context.Context, episodeID string) ([]Da
 		}
 	}
 	return NormalizeDanmaku(items, 0), nil
+}
+func ChineseNumeral(n int) string {
+	digits := []string{"零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"}
+	if n >= 1 && n <= 10 {
+		return digits[n]
+	}
+	if n > 10 && n < 20 {
+		return "十" + digits[n-10]
+	}
+	if n >= 20 && n < 100 {
+		if n%10 == 0 {
+			return digits[n/10] + "十"
+		}
+		return digits[n/10] + "十" + digits[n%10]
+	}
+	return strconv.Itoa(n)
 }

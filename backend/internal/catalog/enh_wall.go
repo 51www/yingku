@@ -21,6 +21,7 @@ type EnhWallItem struct {
 	Season       int
 	Episode      int
 	EpisodeCount int
+	DirPath      string
 	MatchStatus  string
 	MatchScore   float64
 	Locked       bool
@@ -45,9 +46,10 @@ WITH base AS (
 	       COALESCE(m.vote_average, 0) AS vote_average, COALESCE(m.season, 0) AS season,
 	       COALESCE(m.episode, 0) AS episode, COALESCE(m.match_status, 'pending') AS match_status,
 	       COALESCE(m.match_score, 0) AS match_score, COALESCE(m.locked, 0) AS locked,
-	       COALESCE(v.published_at, 0) AS published_at,
-	       CASE WHEN COALESCE(m.media_type, '') = 'tv' AND COALESCE(m.tmdb_id, 0) > 0
-	            THEN 'tv:' || m.tmdb_id ELSE 'v:' || v.id END AS group_key
+	       COALESCE(v.published_at, 0) AS published_at, COALESCE(v.dir_path, '') AS dir_path,
+	       CASE WHEN COALESCE(m.media_type, '') = 'tv' AND COALESCE(m.tmdb_id, 0) > 0 THEN 'tv:' || m.tmdb_id
+	            WHEN COALESCE(m.media_type, '') = 'tv' THEN 'dir:' || COALESCE(v.drive_id, '') || '|' || COALESCE(v.dir_path, '')
+	            ELSE 'v:' || v.id END AS group_key
 	  FROM videos v LEFT JOIN enh_media_meta m ON m.video_id = v.id
 	 WHERE COALESCE(v.hidden, 0) = 0
 ), ranked AS (
@@ -103,7 +105,7 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 	rows, err := c.db.QueryContext(ctx, enhWallBaseCTE+`
 		SELECT video_id, v_title, file_name, media_type, tmdb_id, title_cn, year, overview,
 		       poster_path, backdrop_path, vote_average, season, episode, episode_count,
-		       match_status, match_score, locked, published_at
+		       dir_path, match_status, match_score, locked, published_at
 		  FROM ranked WHERE `+whereSQL+`
 		 ORDER BY `+orderBy+` LIMIT ? OFFSET ?`, args...)
 	if err != nil {
@@ -114,7 +116,7 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 	for rows.Next() {
 		var it EnhWallItem
 		var locked int
-		if err := rows.Scan(&it.VideoID, &it.VideoTitle, &it.FileName, &it.MediaType, &it.TMDBID, &it.TitleCN, &it.Year, &it.Overview, &it.PosterPath, &it.BackdropPath, &it.VoteAverage, &it.Season, &it.Episode, &it.EpisodeCount, &it.MatchStatus, &it.MatchScore, &locked, &it.PublishedAt); err != nil {
+		if err := rows.Scan(&it.VideoID, &it.VideoTitle, &it.FileName, &it.MediaType, &it.TMDBID, &it.TitleCN, &it.Year, &it.Overview, &it.PosterPath, &it.BackdropPath, &it.VoteAverage, &it.Season, &it.Episode, &it.EpisodeCount, &it.DirPath, &it.MatchStatus, &it.MatchScore, &locked, &it.PublishedAt); err != nil {
 			return nil, 0, fmt.Errorf("catalog: scan enh wall: %w", err)
 		}
 		it.Locked = locked != 0

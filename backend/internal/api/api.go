@@ -329,8 +329,10 @@ func (s *Server) RegisterRoutes(r chi.Router, a *auth.Authenticator) {
 		// ENH: enhancement status for the forked frontend. When disabled the UI keeps original behavior.
 		r.With(applog.QuietRequestLog).Get("/api/enh/status", s.handleEnhStatus)
 		r.With(applog.QuietRequestLog).Get("/api/enh/wall", s.handleEnhWall)
+		r.With(applog.QuietRequestLog).Get("/api/enh/continue", s.handleEnhContinueWatching)
 		r.With(applog.QuietRequestLog).Get("/api/enh/media/{videoId}", s.handleEnhMediaDetail)
 		r.With(applog.QuietRequestLog).Get("/api/enh/tv/{tmdbId}", s.handleEnhTvDetail)
+		r.With(applog.QuietRequestLog).Get("/api/enh/series/{videoId}", s.handleEnhSeriesDetail)
 		r.Put("/api/enh/skip/{videoId}", s.handleEnhPutSkip)
 		r.Put("/api/enh/progress/{videoId}", s.handleEnhPutProgress)
 		r.With(applog.QuietRequestLog).Get("/api/enh/danmaku/search", s.handleEnhDanmakuSearch)

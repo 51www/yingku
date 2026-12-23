@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "91 client API",
+    "title": "影库 API",
     "version": "2.1.0",
     "description": "The official and custom frontends use this contract. API versioning is reported by /api/server; current resource paths remain /api, /admin/api and /p. Page routing belongs to the client. Setup is public only until the first administrator is created. Management endpoints always verify administrator permissions. See docs/CUSTOM_FRONTEND.md for deployment, playback and task workflows."
   },
@@ -6316,6 +6316,37 @@
         }
       }
     },
+    "/api/enh/continue": {
+      "get": {
+        "operationId": "get_api_enh_continue",
+        "summary": "List Continue Watching",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/enhContinueItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/enh/danmaku/{videoId}": {
       "get": {
         "operationId": "get_api_enh_danmaku_videoId",
@@ -6568,6 +6599,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/enhProgress"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/enh/series/{videoId}": {
+      "get": {
+        "operationId": "get_api_enh_series_videoId",
+        "summary": "Get Enhancement Series Detail By Video",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "videoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/enhTvDetail"
                 }
               }
             }
@@ -15090,6 +15159,33 @@
             "items": {
               "$ref": "#/components/schemas/enhTvEpisode"
             }
+          },
+          "doubanRating": {
+            "type": "number"
+          },
+          "doubanUrl": {
+            "type": "string"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "directors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "actors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "doubanSummary": {
+            "type": "string"
           }
         },
         "required": [
@@ -15101,6 +15197,65 @@
           "backdropUrl",
           "voteAverage",
           "episodes"
+        ]
+      },
+      "enhContinueItem": {
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "tmdbId": {
+            "type": "integer"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "episode": {
+            "type": "integer"
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "backdropUrl": {
+            "type": "string"
+          },
+          "positionS": {
+            "type": "number"
+          },
+          "durationS": {
+            "type": "number"
+          },
+          "progress": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "videoId",
+          "title",
+          "mediaType",
+          "tmdbId",
+          "year",
+          "season",
+          "episode",
+          "posterUrl",
+          "backdropUrl",
+          "positionS",
+          "durationS",
+          "progress",
+          "updatedAt"
         ]
       }
     },

@@ -154,6 +154,62 @@ func (s *Server) handleEnhDanmakuGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if bind == nil {
+		// Auto-resolve by matched metadata (or parsed file name) so the player
+		// can load danmaku without manual binding when LogVar is configured.
+		if strings.TrimSpace(values.LogVarBaseURL) != "" {
+			title := ""
+			season := 0
+			episode := 0
+			if meta, err := s.Catalog.GetEnhMediaMeta(r.Context(), videoID); err == nil && meta != nil {
+				title = strings.TrimSpace(meta.TitleCN)
+				if title == "" {
+					title = strings.TrimSpace(meta.TitleOriginal)
+				}
+				season = meta.Season
+				episode = meta.Episode
+			}
+			if sources, err := s.Catalog.EnhScrapeSources(r.Context(), "video", videoID, 1); err == nil && len(sources) > 0 {
+				rawName := strings.TrimSpace(sources[0].FileName)
+				if rawName == "" {
+					rawName = strings.TrimSpace(sources[0].Title)
+				}
+				parsed := enh.ParseFileName(rawName)
+				if season == 0 {
+					season = parsed.Season
+				}
+				if episode == 0 {
+					episode = parsed.Episode
+				}
+				if title == "" && strings.TrimSpace(sources[0].DirPath) != "" {
+					title = seriesTitleFromDir(sources[0].DirPath)
+				}
+				if title == "" {
+					title = parsed.Query
+				}
+			}
+			if title != "" {
+				if resolved, resolveErr := s.logVarClient(values).ResolveByTitle(r.Context(), title, season, episode); resolveErr == nil && len(resolved.Items) > 0 {
+					now := time.Now().UnixMilli()
+					items := enh.NormalizeDanmaku(resolved.Items, values.DanmakuMaxItems)
+					bind = &catalog.EnhDanmakuBind{
+						VideoID: videoID, Provider: "logvar", EpisodeID: resolved.EpisodeID,
+						AnimeID: resolved.AnimeID, AnimeTitle: resolved.AnimeTitle,
+						EpisodeTitle: resolved.EpisodeTitle, BindType: "auto", Status: "ready",
+					}
+					if err := s.Catalog.UpsertEnhDanmakuBind(r.Context(), bind); err == nil {
+						if encoded, err := json.Marshal(items); err == nil {
+							_ = s.Catalog.UpsertEnhDanmakuCache(r.Context(), &catalog.EnhDanmakuCache{
+								EpisodeID: bind.EpisodeID, ItemsJSON: string(encoded), ItemCount: len(items),
+								FetchedAt: now, ExpireAt: now + int64(values.DanmakuCacheTTL)*1000,
+							})
+						}
+						source := &enhDanmakuSourceDTO{AnimeTitle: bind.AnimeTitle, EpisodeTitle: bind.EpisodeTitle, EpisodeID: bind.EpisodeID}
+						writeJSON(w, http.StatusOK, enhDanmakuResponse{Bound: true, Items: items, Count: len(items), CachedAt: now, Stale: false, Source: source})
+						return
+					}
+				}
+			}
+		}
 		writeJSON(w, http.StatusOK, enhDanmakuResponse{Bound: false, Items: []enh.DanmakuItem{}})
 		return
 	}

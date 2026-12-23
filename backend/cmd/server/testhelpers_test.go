@@ -205,7 +205,7 @@ func startLoginRestartServer(t *testing.T, configPath string) func() {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(logs), "91 backend listening on") {
+		if strings.Contains(string(logs), "影库后端启动") {
 			return stop
 		}
 		select {

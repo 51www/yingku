@@ -21,17 +21,19 @@ type ParsedName struct {
 }
 
 var (
-	reEpisodeSxxExx = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,3})(?:[^a-z0-9]|$)`)
-	reEpisodeCN     = regexp.MustCompile(`第\s*(\d{1,3})\s*[集话話]`)
-	reEpisodeEP     = regexp.MustCompile(`(?i)(?:^|[\s._-])ep?(\d{1,3})(?:[\s._-]|$)`)
-	reSeasonCN      = regexp.MustCompile(`第\s*(\d{1,2})\s*季`)
-	reSeasonS       = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s(\d{1,2})(?:[^a-z0-9]|$)`)
-	reBrackets      = regexp.MustCompile(`\[[^\]]*\]|【[^】]*】|（[^）]*）|\([^)]*\)`)
-	reYear          = regexp.MustCompile(`(?:^|[^0-9])((?:19|20)\d{2})(?:[^0-9]|$)`)
-	reTechTag       = regexp.MustCompile(`(?i)(?:2160p|1440p|1080p|720p|4k|8k|hdr|web-dl|webrip|bluray|blu-ray|remux|x264|x265|h\.?264|h\.?265|hevc|10bit)`)
-	reReleaseGroup  = regexp.MustCompile(`-[A-Za-z0-9@]+$`)
-	rePunctuation   = regexp.MustCompile(`[\-_,.;!?()\[\]{}"]+`)
-	reNoiseToken    = regexp.MustCompile(`(?i)^(?:2160p|1440p|1080p|720p|480p|4k|8k|hdr10\+|hdr10|hdr|dv|dovi|web-dl|webrip|web-rip|bluray|blu-ray|bdrip|remux|x264|x265|h264|h265|h\.264|h\.265|hevc|avc|av1|10bit|8bit|60fps|120fps|aac|ac3|eac3|ddp?\d*(?:\.\d+)?|dts|dts-hd|truehd|atmos|flac|mp3|chs|cht|gb|big5|简繁|中字|国粤|国语|粤语|双语|无删减|中英字幕|中文字幕|内封|内嵌|subbed|dubbed|proper|repack|extended|unrated|internal|web|dl|hd|fullhd|uhd)$`)
+	reEpisodeSxxExx  = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,3})(?:[^a-z0-9]|$)`)
+	reEpisodeCN      = regexp.MustCompile(`第\s*(\d{1,3})\s*[集话話]`)
+	reEpisodeEP      = regexp.MustCompile(`(?i)(?:^|[\s._-])ep?(\d{1,3})(?:[\s._-]|$)`)
+	reSeasonCN       = regexp.MustCompile(`第\s*([0-9一二三四五六七八九十两]+)\s*季`)
+	reSeasonEpisode  = regexp.MustCompile(`第\s*[0-9一二三四五六七八九十两]+\s*季[\s._-]*0*(\d{1,3})(?:[\s._-]|$)`)
+	reLeadingEpisode = regexp.MustCompile(`^0*(\d{1,3})[\s._-]+`)
+	reSeasonS        = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s(\d{1,2})(?:[^a-z0-9]|$)`)
+	reBrackets       = regexp.MustCompile(`\[[^\]]*\]|【[^】]*】|（[^）]*）|\([^)]*\)`)
+	reYear           = regexp.MustCompile(`(?:^|[^0-9])((?:19|20)\d{2})(?:[^0-9]|$)`)
+	reTechTag        = regexp.MustCompile(`(?i)(?:2160p|1440p|1080p|720p|4k|8k|hdr|web-dl|webrip|bluray|blu-ray|remux|x264|x265|h\.?264|h\.?265|hevc|10bit)`)
+	reReleaseGroup   = regexp.MustCompile(`-[A-Za-z0-9@]+$`)
+	rePunctuation    = regexp.MustCompile(`[\-_,.;!?()\[\]{}"]+`)
+	reNoiseToken     = regexp.MustCompile(`(?i)^(?:2160p|1440p|1080p|720p|480p|4k|8k|hdr10\+|hdr10|hdr|dv|dovi|web-dl|webrip|web-rip|bluray|blu-ray|bdrip|remux|x264|x265|h264|h265|h\.264|h\.265|hevc|avc|av1|10bit|8bit|60fps|120fps|aac|ac3|eac3|ddp?\d*(?:\.\d+)?|dts|dts-hd|truehd|atmos|flac|mp3|chs|cht|gb|big5|简繁|中字|国粤|国语|粤语|双语|无删减|中英字幕|中文字幕|内封|内嵌|subbed|dubbed|proper|repack|extended|unrated|internal|web|dl|hd|fullhd|uhd)$`)
 )
 
 // ParseFileName extracts the search query, year and season/episode hints from a
@@ -62,17 +64,35 @@ func ParseFileName(fileName string) ParsedName {
 		out.Episode, _ = strconv.Atoi(m[1])
 		out.IsTV = true
 	}
-	if !out.IsTV {
-		if m := reSeasonCN.FindStringSubmatch(name); m != nil {
-			out.Season, _ = strconv.Atoi(m[1])
+	if m := reSeasonCN.FindStringSubmatch(name); m != nil && out.Season == 0 {
+		if n := parseSeasonNumber(m[1]); n > 0 {
+			out.Season = n
 			out.IsTV = true
-		} else if m := reSeasonS.FindStringSubmatch(name); m != nil {
+		}
+	}
+	if out.Season == 0 {
+		if m := reSeasonS.FindStringSubmatch(name); m != nil {
 			out.Season, _ = strconv.Atoi(m[1])
 			out.IsTV = true
 		}
 	}
+	if out.IsTV && out.Episode == 0 {
+		if m := reSeasonEpisode.FindStringSubmatch(name); m != nil {
+			out.Episode, _ = strconv.Atoi(m[1])
+		}
+	}
+	if !out.IsTV {
+		if m := reLeadingEpisode.FindStringSubmatch(name); m != nil {
+			out.Episode, _ = strconv.Atoi(m[1])
+			out.IsTV = true
+		}
+	}
 	if out.Season == 0 && out.IsTV {
-		out.Season = 1
+		if reLeadingEpisode.MatchString(name) || reSeasonEpisode.MatchString(name) {
+			out.Season = 1
+		} else {
+			out.Season = 1
+		}
 	}
 
 	for _, m := range reYear.FindAllStringSubmatch(name, -1) {
@@ -134,7 +154,7 @@ func pad2(n int) string {
 }
 
 func isChineseNoiseToken(token string) bool {
-	for _, marker := range []string{"国语", "粤语", "中字", "双语", "简繁", "内封", "内嵌", "无删减", "字幕", "中英"} {
+	for _, marker := range []string{"国语", "粤语", "中字", "双语", "简繁", "内封", "内嵌", "无删减", "字幕", "中英", "微信", "高清", "蓝光"} {
 		if strings.Contains(token, marker) {
 			return true
 		}
@@ -153,4 +173,27 @@ func isEpisodeToken(token string) bool {
 		}
 	}
 	return false
+}
+func parseSeasonNumber(raw string) int {
+	raw = strings.TrimSpace(raw)
+	if n, err := strconv.Atoi(raw); err == nil {
+		return n
+	}
+	digits := map[rune]int{'零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9}
+	total := 0
+	current := 0
+	for _, r := range raw {
+		if r == '十' {
+			if current == 0 {
+				current = 1
+			}
+			total += current * 10
+			current = 0
+			continue
+		}
+		if d, ok := digits[r]; ok {
+			current = d
+		}
+	}
+	return total + current
 }

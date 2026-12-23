@@ -12,6 +12,7 @@ export type EnhBindRequest = Schema<"enhBindRequest">;
 export type EnhBindResult = Schema<"enhBindResult">;
 export type EnhWallItem = Schema<"enhWallItem">;
 export type EnhWallResponse = Schema<"enhWallResponse">;
+export type EnhContinueItem = Schema<"enhContinueItem">;
 export type EnhMediaDetail = Schema<"enhMediaDetail">;
 export type EnhSkip = Schema<"enhSkip">;
 export type EnhSkipRequest = Schema<"enhSkipRequest">;
@@ -37,7 +38,9 @@ export function createEnhClient(http: Transport) {
       return http.request<EnhWallResponse>("/api/enh/wall" + suffix);
     },
     status: () => http.request<EnhStatus>("/api/enh/status"),
+    continueWatching: () => http.request<EnhContinueItem[]>("/api/enh/continue"),
     tv: (tmdbId: number) => http.request<EnhTvDetail>("/api/enh/tv/" + tmdbId),
+    series: (videoId: string) => http.request<EnhTvDetail>("/api/enh/series/" + encodeURIComponent(videoId)),
     searchDanmaku: (q: string) => http.request<EnhDanmakuSearchItem[]>("/api/enh/danmaku/search?q=" + encodeURIComponent(q)),
     bindDanmaku: (videoId: string, body: EnhDanmakuBindRequest) =>
       http.request<EnhDanmakuBind>("/api/enh/danmaku/" + encodeURIComponent(videoId) + "/bind", { method: "POST", body: JSON.stringify(body) }),

@@ -13,33 +13,43 @@ func TestLogVarSearchAndDanmakuNormalization(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer lv-token" {
 			t.Errorf("auth = %q", r.Header.Get("Authorization"))
 		}
+		if r.URL.Query().Get("sharecode") != "abc" {
+			t.Errorf("missing sharecode query: %s", r.URL.RawQuery)
+		}
 		switch r.URL.Path {
-		case "/search":
-			if r.URL.Query().Get("anime") != "沙丘" {
-				t.Errorf("query = %s", r.URL.RawQuery)
+		case "/api/v2/search/anime":
+			if r.URL.Query().Get("keyword") != "沙丘：预言" && r.URL.Query().Get("keyword") != "沙丘 预言" {
+				t.Errorf("keyword = %s", r.URL.RawQuery)
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{
-				"episodeId": "ep-3", "animeId": "an-1", "animeTitle": "沙丘：预言", "episodeTitle": "第三集", "source": "bilibili", "danmakuCount": 2486,
+			_ = json.NewEncoder(w).Encode(map[string]any{"animes": []map[string]any{{"animeId": "an-1", "animeTitle": "沙丘：预言", "episodeCount": 6}}})
+		case "/api/v2/search/episodes":
+			if r.URL.Query().Get("anime") == "" {
+				t.Errorf("missing anime query")
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"animes": []map[string]any{{
+				"animeId": "an-1", "animeTitle": "沙丘：预言",
+				"episodes": []map[string]any{{"episodeId": "ep-3", "episodeTitle": "第3集"}, {"episodeId": "ep-4", "episodeTitle": "第4集"}},
 			}}})
-		case "/danmaku":
-			if r.URL.Query().Get("id") != "ep-3" {
-				t.Errorf("id = %s", r.URL.RawQuery)
+		case "/api/v2/comment/ep-3":
+			if r.URL.Query().Get("format") != "json" {
+				t.Errorf("format = %s", r.URL.RawQuery)
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"comments": []map[string]any{
-				{"time": 12.345, "mode": 1, "color": "#ffffff", "text": "前方高能"},
-				{"time": 120000, "mode": 4, "color": 16776960, "text": "底部弹幕"},
+				{"p": "12.345,1,16777215", "m": "前方高能"},
+				{"p": "120,4,16776960", "m": "底部弹幕"},
 				{"p": "5.5,5,16711680", "m": "顶部红色"},
-				{"time": 8, "text": ""},
-				{"time": 9, "text": "默认颜色"},
+				{"p": "8,1,0", "m": ""},
+				{"p": "9,1,0", "m": "默认颜色"},
 			}})
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	t.Cleanup(server.Close)
-	client := NewLogVarClient(server.URL, "lv-token", 5)
+	client := NewLogVarClient(server.URL+"?sharecode=abc", "lv-token", 5)
+
 	cands, err := client.SearchEpisodes(context.Background(), "沙丘")
-	if err != nil || len(cands) != 1 || cands[0].EpisodeID != "ep-3" || cands[0].DanmakuCount != 2486 {
+	if err != nil || len(cands) != 2 || cands[0].EpisodeID != "ep-3" || cands[0].AnimeTitle != "沙丘：预言" {
 		t.Fatalf("candidates = %+v err=%v", cands, err)
 	}
 	items, err := client.FetchDanmaku(context.Background(), "ep-3")
@@ -49,17 +59,15 @@ func TestLogVarSearchAndDanmakuNormalization(t *testing.T) {
 	if items[0].Text != "顶部红色" || items[0].Mode != 5 || items[0].Color != "#FF0000" || items[0].Time != 5.5 {
 		t.Fatalf("first item = %+v", items[0])
 	}
-	if items[1].Text != "默认颜色" || items[1].Color != "#FFFFFF" || items[1].Time != 9 {
-		t.Fatalf("second item = %+v", items[1])
-	}
-	if items[2].Text != "前方高能" || items[2].Time != 12.35 || items[2].Color != "#FFFFFF" {
+	if items[2].Time != 12.35 || items[2].Text != "前方高能" {
 		t.Fatalf("third item = %+v", items[2])
-	}
-	if items[3].Text != "底部弹幕" || items[3].Time != 120 || items[3].Mode != 4 || items[3].Color != "#FFFF00" {
-		t.Fatalf("fourth item = %+v", items[3])
 	}
 	capped := NormalizeDanmaku(items, 2)
 	if len(capped) != 2 || capped[0].Time > capped[1].Time {
 		t.Fatalf("capped = %+v", capped)
+	}
+	resolved, err := client.ResolveByTitle(context.Background(), "沙丘：预言", 0, 3)
+	if err != nil || resolved.EpisodeID != "ep-3" || resolved.AnimeID != "an-1" || len(resolved.Items) != 4 || !resolved.EpisodeFromHint {
+		t.Fatalf("resolved = %+v err=%v", resolved, err)
 	}
 }

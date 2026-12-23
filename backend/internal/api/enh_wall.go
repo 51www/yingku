@@ -4,12 +4,15 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/nianzhibai/91/backend/internal/catalog"
 	"github.com/nianzhibai/91/backend/internal/enh"
 )
+
+var reSeasonSuffix = regexp.MustCompile("第[0-9一二三四五六七八九十]+季$|第[0-9]+季$")
 
 type enhWallItemDTO struct {
 	VideoID       string  `json:"videoId"`
@@ -51,8 +54,7 @@ func (s *Server) handleEnhWall(w http.ResponseWriter, r *http.Request) {
 		writeServiceUnavailable(w, r, "read enhancement settings", err)
 		return
 	}
-	q := r.URL.Query()
-	params := catalogEnhWallParams(q)
+	params := catalogEnhWallParams(r.URL.Query())
 	items, total, err := s.Catalog.ListEnhWall(r.Context(), params)
 	if err != nil {
 		writeServiceUnavailable(w, r, "list enhancement wall", err)
@@ -61,6 +63,14 @@ func (s *Server) handleEnhWall(w http.ResponseWriter, r *http.Request) {
 	resp := enhWallResponse{Items: make([]enhWallItemDTO, 0, len(items)), Total: total, Page: params.Page, Size: params.Size}
 	for _, it := range items {
 		title := strings.TrimSpace(it.TitleCN)
+		if title == "" && it.MediaType == "tv" && strings.TrimSpace(it.DirPath) != "" {
+			segments := strings.Split(strings.Trim(it.DirPath, "/"), "/")
+			last := strings.TrimSpace(segments[len(segments)-1])
+			last = strings.TrimSpace(reSeasonSuffix.ReplaceAllString(last, ""))
+			if last != "" {
+				title = last
+			}
+		}
 		if title == "" {
 			title = strings.TrimSpace(it.VideoTitle)
 		}

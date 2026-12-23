@@ -23,7 +23,7 @@ func (a *AdminServer) registerAuthRoutes(r chi.Router) {
 func (a *AdminServer) handleServerInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name": "91", "version": a.installedVersion(), "apiVersion": httpapi.Version,
+		"name": "影库", "version": a.installedVersion(), "apiVersion": httpapi.Version,
 		"auth":      map[string]string{"type": "cookie", "login": "/api/auth/login", "session": "/api/auth/me"},
 		"endpoints": map[string]string{"openapi": "/api/openapi.json", "media": "/p/", "admin": "/admin/api"},
 	})
