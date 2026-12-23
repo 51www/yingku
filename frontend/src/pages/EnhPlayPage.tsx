@@ -88,7 +88,7 @@ export default function EnhPlayPage() {
   }, [id, meta, series]);
 
   const seasons = useMemo(() => (series ? groupBySeason(series.episodes) : []), [series]);
-  const trustedMovie = meta?.mediaType === "movie" && (meta.matchStatus === "auto" || meta.matchStatus === "manual" || meta.locked);
+  const trustedMovie = meta?.mediaType === "movie" && (meta.matchStatus === "auto" || meta.matchStatus === "manual");
   const isTv = meta?.mediaType === "tv" || (!trustedMovie && seasons.length > 0);
 
   if (error) {
