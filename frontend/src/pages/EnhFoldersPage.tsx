@@ -16,13 +16,7 @@ function formatSize(bytes: number): string {
 }
 
 function fileTarget(file: EnhFolderFile): string {
-  if (file.mediaType === "movie") {
-    return "/wall/play/" + encodeURIComponent(file.videoId);
-  }
-  if (file.tmdbId > 0) {
-    return "/wall/tv/" + file.tmdbId;
-  }
-  return "/wall/series/" + encodeURIComponent(file.videoId);
+  return "/wall/play/" + encodeURIComponent(file.videoId);
 }
 
 function fileTitle(file: EnhFolderFile): string {
@@ -129,7 +123,7 @@ export default function EnhFoldersPage() {
         <div className="enh-manage__head">
           <div>
             <h1>文件目录</h1>
-            <p>按网盘原始目录浏览资源，点击视频或剧集入口进入剧集页面</p>
+            <p>按网盘原始目录浏览资源，点击视频直接进入播放页面</p>
           </div>
           <div className="enh-folders-actions">
             <Link className="enh-btn enh-btn--ghost" to="/wall">返回海报墙</Link>
@@ -209,10 +203,10 @@ export default function EnhFoldersPage() {
                       {folder.seriesVideoId && (
                         <Link
                           className="enh-folder-series"
-                          to={"/wall/series/" + encodeURIComponent(folder.seriesVideoId)}
-                          title="进入剧集页面"
+                          to={"/wall/play/" + encodeURIComponent(folder.seriesVideoId)}
+                          title="直接播放"
                         >
-                          剧集
+                          播放
                         </Link>
                       )}
                     </div>
@@ -261,7 +255,7 @@ export default function EnhFoldersPage() {
                             {(file.matchStatus === "pending" || file.matchStatus === "failed") && <em>待整理</em>}
                           </span>
                         </span>
-                        <span className="enh-file-go">{file.mediaType === "movie" ? "播放" : "选集"} ›</span>
+                        <span className="enh-file-go">播放 ›</span>
                       </Link>
                     );
                   })}
