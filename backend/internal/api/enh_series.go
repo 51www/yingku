@@ -73,15 +73,33 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 		writeServiceUnavailable(w, r, "list series videos", err)
 		return
 	}
-	// If this directory is a season folder (e.g. 地球脉动 第二季), include sibling
-	// season directories under the same parent show folder.
+	// If this directory is a season folder (e.g. 地球脉动 第二季 or
+	// 实习医生格蕾第四季), include sibling season directories under the same
+	// parent show folder. Top-level season folders share a stripped show title.
 	trimmedDir := strings.Trim(src.DirPath, "/")
 	segments := strings.Split(trimmedDir, "/")
-	if len(segments) > 0 && reSeasonSuffix.MatchString(strings.TrimSpace(segments[len(segments)-1])) {
+	dirTitle, _, dirSeason := enh.ShowTitleFromDir(src.DirPath)
+	if dirSeason > 0 {
 		parent := strings.Join(segments[:len(segments)-1], "/")
 		if parent != "" {
 			if sibling, err := s.Catalog.ListEnhVideosInDirPrefix(r.Context(), src.DriveID, parent+"/"); err == nil && len(sibling) > 0 {
 				dirVideos = sibling
+			}
+		} else if dirTitle != "" {
+			if candidates, err := s.Catalog.ListEnhVideosInDirPrefix(r.Context(), src.DriveID, ""); err == nil && len(candidates) > 0 {
+				siblings := make([]catalog.EnhVideoSource, 0, len(candidates))
+				for _, candidate := range candidates {
+					if strings.Contains(strings.Trim(candidate.DirPath, "/"), "/") {
+						continue
+					}
+					candidateTitle, _, candidateSeason := enh.ShowTitleFromDir(candidate.DirPath)
+					if candidateSeason > 0 && strings.EqualFold(strings.TrimSpace(candidateTitle), strings.TrimSpace(dirTitle)) {
+						siblings = append(siblings, candidate)
+					}
+				}
+				if len(siblings) > 0 {
+					dirVideos = siblings
+				}
 			}
 		}
 	}
@@ -117,6 +135,9 @@ func (s *Server) handleEnhSeriesDetail(w http.ResponseWriter, r *http.Request) {
 			raw = v.Title
 		}
 		parsed := enh.ParseFileName(raw)
+		if _, _, folderSeason := enh.ShowTitleFromDir(v.DirPath); folderSeason > 0 {
+			parsed.Season = folderSeason
+		}
 		ep := enhTvEpisodeDTO{
 			VideoID: v.VideoID, Season: parsed.Season, Episode: parsed.Episode,
 			Title: v.Title, VideoTitle: v.Title, FileName: v.FileName, MatchStatus: "pending",
