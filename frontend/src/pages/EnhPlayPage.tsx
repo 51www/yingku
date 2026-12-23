@@ -88,7 +88,7 @@ export default function EnhPlayPage() {
   }, [id, meta, series]);
 
   const seasons = useMemo(() => (series ? groupBySeason(series.episodes) : []), [series]);
-  const isTv = meta ? meta.mediaType === "tv" : seasons.some(([, eps]) => eps.length > 1);
+  const isTv = meta?.mediaType === "tv" || (meta?.mediaType !== "movie" && seasons.some(([, eps]) => eps.length > 1));
 
   if (error) {
     return (
@@ -103,7 +103,9 @@ export default function EnhPlayPage() {
     return <div className="enh-play-page enh-state">正在打开播放器…</div>;
   }
 
-  const title = displayTitleFrom(meta?.title, series?.title, video.title);
+  const title = isTv
+    ? displayTitleFrom(series?.title, meta?.title, video.title)
+    : displayTitleFrom(meta?.title, series?.title, video.title);
   const episodeLabel = meta?.mediaType === "tv" && meta.season > 0
     ? `S${String(meta.season).padStart(2, "0")}E${String(meta.episode || 0).padStart(2, "0")}`
     : "";

@@ -16,7 +16,7 @@ export function cleanRawTitle(raw?: string): string {
     }
   }
   name = name.replace(/\[[^\]]*\]|【[^】]*】|（[^）]*）|\([^)]*\)/g, " ");
-  name = name.replace(/(?:^|[^a-z0-9])s\d{1,2}[\s._-]*e\d{1,3}(?:[^a-z0-9]|$)/gi, " ");
+  name = name.replace(/(^|[^a-z0-9])s\d{1,2}[\s._-]*e\d{1,3}(?=$|[^a-z0-9])/gi, "$1 ");
   name = name.replace(/第\s*\d{1,3}\s*[集话話]/g, " ");
   name = name.replace(/(?:^|[\s._-])ep?\d{1,3}(?:[\s._-]|$)/gi, " ");
   name = name.replace(/(?:^|[\s._-])(?:2160p|1440p|1080p|720p|480p|4k|8k|hdr10\+?|hdr|dv|dovi|web-dl|webrip|bluray|blu-ray|bdrip|remux|x264|x265|h264|h265|h\.?264|h\.?265|hevc|avc|av1|10bit|8bit|aac|ac3|eac3|ddp?\d*(?:\.\d+)?|dts(?:-hd)?|truehd|atmos|flac|mp3|chs|cht|gb|big5|简繁|中字|国粤|国语|粤语|双语|无删减|中英字幕|中文字幕|内封|内嵌|proper|repack|extended|unrated|internal)(?=[\s._-]|$)/gi, " ");
@@ -38,7 +38,8 @@ export function episodeDisplayTitle(ep: TitleSource, showTitle: string): string 
     const cleaned = cleanRawTitle(raw);
     if (!cleaned) continue;
     const norm = cleaned.replace(/\s+/g, "").toLowerCase();
-    if (showNorm && norm === showNorm) continue;
+    const rest = showNorm && norm.startsWith(showNorm) ? norm.slice(showNorm.length) : "";
+    if (showNorm && norm.startsWith(showNorm) && /^第?[0-9一二三四五六七八九十两]*季?$/.test(rest)) continue;
     if (candidates.includes(cleaned)) continue;
     candidates.push(cleaned);
   }
