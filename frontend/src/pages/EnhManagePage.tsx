@@ -23,6 +23,7 @@ export default function EnhManagePage() {
   const [searchType, setSearchType] = useState("all");
   const [candidates, setCandidates] = useState<EnhCandidate[]>([]);
   const [tmdbKey, setTmdbKey] = useState("");
+  const [tmdbApiBase, setTmdbApiBase] = useState("https://api.themoviedb.org");
   const [logvarUrl, setLogvarUrl] = useState("");
   const [logvarToken, setLogvarToken] = useState("");
   const [pansouUrl, setPansouUrl] = useState("");
@@ -42,6 +43,7 @@ export default function EnhManagePage() {
     fetchEnhSettings()
       .then((data) => {
         setSettings(data);
+        setTmdbApiBase(data.tmdbApiBase || "https://api.themoviedb.org");
         setLogvarUrl(data.logvarBaseUrl);
         setPansouUrl(data.pansouBaseUrl || "");
         setPansouSharecode(data.pansouSharecode || "");
@@ -115,6 +117,7 @@ export default function EnhManagePage() {
         pansouTargetDir: pansouTargetDir.trim() || "影库资源",
       };
       if (tmdbKey.trim()) payload.tmdbApiKey = tmdbKey.trim();
+      payload.tmdbApiBase = tmdbApiBase.trim() || "https://api.themoviedb.org";
       if (logvarToken.trim()) payload.logvarToken = logvarToken.trim();
       const updated = await updateEnhSettings(payload);
       setSettings(updated);
@@ -180,6 +183,15 @@ export default function EnhManagePage() {
                   placeholder={settings?.tmdbApiKeySet ? "留空保持不变" : "粘贴 TMDB 读取令牌"}
                   value={tmdbKey}
                   onChange={(event) => setTmdbKey(event.target.value)}
+                />
+              </label>
+              <label className="enh-field">
+                <span>TMDB API 地址（服务器无法直连时可填镜像/反代）</span>
+                <input
+                  className="enh-input"
+                  placeholder="https://api.themoviedb.org"
+                  value={tmdbApiBase}
+                  onChange={(event) => setTmdbApiBase(event.target.value)}
                 />
               </label>
               <label className="enh-field">

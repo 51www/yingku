@@ -63,6 +63,18 @@ func TestParseVideoSourceUsesShowFolderName(t *testing.T) {
 			ParsedName{Query: "地球脉动", Year: 2006, Season: 1, Episode: 1, IsTV: true},
 		},
 		{
+			"episode title from angle brackets uses show name",
+			"13_《地球脉动》第13集 喀拉喀托火山 高清 1080P+.mp4",
+			"纪录片",
+			ParsedName{Query: "地球脉动", Season: 1, Episode: 13, IsTV: true},
+		},
+		{
+			"episode title from season-prefixed file",
+			"Dune.Prophecy.S01E03.2024.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv",
+			"电视剧",
+			ParsedName{Query: "Dune Prophecy", Year: 2024, Season: 1, Episode: 3, IsTV: true},
+		},
+		{
 			"movie keeps file title",
 			"Interstellar.2014.1080p.mkv",
 			"电影/星际穿越",

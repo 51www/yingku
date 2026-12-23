@@ -12,6 +12,8 @@ var (
 	reShowSeasonEN    = regexp.MustCompile("(?i)(?:[\\s._-]+)(?:season[\\s._-]*(\\d{1,2})|s(\\d{1,2}))\\s*$")
 	rePureSeasonCN    = regexp.MustCompile("^第\\s*[0-9一二三四五六七八九十两]+\\s*季$")
 	rePureSeasonEN    = regexp.MustCompile("(?i)^(?:season[\\s._-]*\\d{1,2}|s\\d{1,2})$")
+	reBracketShow     = regexp.MustCompile("《([^》]{1,80})》|「([^」]{1,80})」|『([^』]{1,80})』")
+	reAngleStrip      = regexp.MustCompile("[《》「」『』]")
 )
 
 var genericShowDirs = map[string]bool{
@@ -37,8 +39,25 @@ func normalizeShowDirKey(value string) string {
 	return b.String()
 }
 
+var genericShowDirMarkers = []string{
+	"纪录片", "记录片", "推荐", "合集", "全集", "系列", "片单", "精选", "电影", "电视剧",
+	"剧集", "影视", "资源", "动画", "动漫", "综艺", "documentary", "collection", "movies", "series",
+}
+
 func isGenericShowDir(value string) bool {
-	return genericShowDirs[normalizeShowDirKey(value)]
+	if genericShowDirs[normalizeShowDirKey(value)] {
+		return true
+	}
+	lower := strings.ToLower(strings.TrimSpace(value))
+	if lower == "" {
+		return false
+	}
+	for _, marker := range genericShowDirMarkers {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func pureSeasonNumber(segment string) int {
@@ -129,6 +148,74 @@ func ShowTitleFromDir(dirPath string) (string, int, int) {
 	return "", 0, season
 }
 
+func cleanShowTitleCandidate(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	raw = reAngleStrip.ReplaceAllString(raw, " ")
+	raw = strings.TrimSpace(reShowOrderPrefix.ReplaceAllString(raw, ""))
+	if raw == "" {
+		return ""
+	}
+	raw = strings.TrimSpace(reEpisodeSxxExx.ReplaceAllString(raw, " "))
+	raw = strings.TrimSpace(reEpisodeCN.ReplaceAllString(raw, " "))
+	raw = strings.TrimSpace(reEpisodeEP.ReplaceAllString(raw, " "))
+	if raw == "" {
+		return ""
+	}
+	title, _, _ := parseShowSegment(raw)
+	title = strings.TrimSpace(title)
+	if title == "" || isGenericShowDir(title) {
+		return ""
+	}
+	return title
+}
+
+func earliestEpisodeMarkerIndex(name string) int {
+	best := -1
+	for _, loc := range [][]int{
+		reEpisodeSxxExx.FindStringIndex(name),
+		reEpisodeCN.FindStringIndex(name),
+		reEpisodeEP.FindStringIndex(name),
+	} {
+		if loc != nil && (best == -1 || loc[0] < best) {
+			best = loc[0]
+		}
+	}
+	return best
+}
+
+// ShowTitleFromFileName extracts a show name embedded in an episode file name
+// such as "13_《地球脉动》第13集 喀拉喀托火山.mp4".
+func ShowTitleFromFileName(fileName string) string {
+	name := strings.TrimSpace(fileName)
+	if name == "" {
+		return ""
+	}
+	if idx := strings.LastIndex(name, "."); idx > 0 {
+		ext := strings.ToLower(name[idx+1:])
+		if len(ext) >= 2 && len(ext) <= 5 && !strings.ContainsAny(ext, " /\\") {
+			if _, err := strconv.Atoi(ext); err != nil {
+				name = name[:idx]
+			}
+		}
+	}
+	if m := reBracketShow.FindStringSubmatch(name); m != nil {
+		for _, group := range m[1:] {
+			if title := cleanShowTitleCandidate(group); title != "" {
+				return title
+			}
+		}
+	}
+	if idx := earliestEpisodeMarkerIndex(name); idx > 0 {
+		if title := cleanShowTitleCandidate(name[:idx]); title != "" {
+			return title
+		}
+	}
+	return ""
+}
+
 // ParseVideoSource chooses the TMDB search keyword for one library video. For
 // episode-like file names it prefers the show folder name over the per-episode
 // title, while still extracting season/episode numbers from the file name.
@@ -142,6 +229,9 @@ func ParseVideoSource(fileName, title, dirPath string) ParsedName {
 		}
 	}
 	showTitle, dirYear, dirSeason := ShowTitleFromDir(dirPath)
+	if showTitle == "" && parsed.IsTV {
+		showTitle = ShowTitleFromFileName(fileName)
+	}
 	if showTitle != "" {
 		if parsed.IsTV {
 			sameShow := TitleSimilarity(parsed.Query, showTitle) >= 0.8

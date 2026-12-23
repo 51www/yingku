@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/nianzhibai/91/backend/internal/applog"
 	"github.com/nianzhibai/91/backend/internal/catalog"
 	"github.com/nianzhibai/91/backend/internal/enh"
 )
@@ -84,7 +85,7 @@ func (s *Server) enhTMDBClient(r *http.Request) (*enh.TMDBClient, enh.Values, er
 	if strings.TrimSpace(values.TMDBAPIKey) == "" {
 		return nil, values, errors.New("tmdbApiKey is not configured")
 	}
-	return enh.NewTMDBClient(values.TMDBAPIKey, "", values.TMDBLanguage, values.TMDBQPSLimit), values, nil
+	return enh.NewTMDBClient(values.TMDBAPIKey, values.TMDBAPIBase, values.TMDBLanguage, values.TMDBQPSLimit), values, nil
 }
 
 func (s *Server) handleEnhPending(w http.ResponseWriter, r *http.Request) {
@@ -165,7 +166,7 @@ func (s *Server) handleEnhTMDBFrontSearch(w http.ResponseWriter, r *http.Request
 	if len(candidates) == 0 && (kind == "both" || kind == "movie") {
 		items, err := client.SearchMovie(r.Context(), query, year)
 		if err != nil {
-			writeServiceUnavailable(w, r, "search tmdb movies", err)
+			writeEnhTMDBFailure(w, r, "search tmdb movies", err)
 			return
 		}
 		candidates = append(candidates, items...)
@@ -173,7 +174,7 @@ func (s *Server) handleEnhTMDBFrontSearch(w http.ResponseWriter, r *http.Request
 	if len(candidates) == 0 && (kind == "both" || kind == "tv") {
 		items, err := client.SearchTV(r.Context(), query, year)
 		if err != nil {
-			writeServiceUnavailable(w, r, "search tmdb tv", err)
+			writeEnhTMDBFailure(w, r, "search tmdb tv", err)
 			return
 		}
 		candidates = append(candidates, items...)
@@ -287,7 +288,7 @@ func (s *Server) handleEnhBindMedia(w http.ResponseWriter, r *http.Request) {
 		details, err = client.MovieDetails(r.Context(), req.TMDBID)
 	}
 	if err != nil {
-		writeServiceUnavailable(w, r, "load tmdb details", err)
+		writeEnhTMDBFailure(w, r, "load tmdb details", err)
 		return
 	}
 	sources, _ := s.Catalog.EnhScrapeSources(r.Context(), "video", videoID, 1)
@@ -329,4 +330,22 @@ func (s *Server) handleEnhUnbindMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+func writeEnhTMDBFailure(w http.ResponseWriter, r *http.Request, operation string, err error) {
+	msg := strings.ToLower(err.Error())
+	applog.Error(r.Context(), "TMDB request failed", err, "component", applog.ComponentAPI, "stage", operation)
+	switch {
+	case strings.Contains(msg, "401") || strings.Contains(msg, "unauthorized") || strings.Contains(msg, "invalid api key"):
+		writeErr(w, r, http.StatusBadGateway, errors.New("TMDB API Key 无效或已过期"))
+	case strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline") || strings.Contains(msg, "no such host") ||
+		strings.Contains(msg, "connect") || strings.Contains(msg, "eof") || strings.Contains(msg, "tls") ||
+		strings.Contains(msg, "proxy") || strings.Contains(msg, "network") || strings.Contains(msg, "refused"):
+		writeErr(w, r, http.StatusBadGateway, errors.New("无法连接 TMDB 接口，请检查服务器外网或配置 TMDB API 地址"))
+	default:
+		clean := strings.TrimSpace(err.Error())
+		if len(clean) > 160 {
+			clean = clean[:160]
+		}
+		writeErr(w, r, http.StatusBadGateway, errors.New("TMDB 请求失败："+clean))
+	}
 }

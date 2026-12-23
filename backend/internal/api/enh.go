@@ -19,6 +19,7 @@ type enhSettingsDTO struct {
 	TMDBAPIKey       string  `json:"tmdbApiKey"`
 	TMDBAPIKeySet    bool    `json:"tmdbApiKeySet"`
 	TMDBLanguage     string  `json:"tmdbLanguage"`
+	TMDBAPIBase      string  `json:"tmdbApiBase"`
 	TMDBImageBase    string  `json:"tmdbImageBase"`
 	TMDBQPSLimit     int     `json:"tmdbQpsLimit"`
 	ScrapeMinScore   float64 `json:"scrapeMinScore"`
@@ -38,6 +39,7 @@ type enhSettingsDTO struct {
 func enhSettingsResponse(v enh.Values) enhSettingsDTO {
 	resp := enhSettingsDTO{
 		TMDBLanguage:     v.TMDBLanguage,
+		TMDBAPIBase:      v.TMDBAPIBase,
 		TMDBImageBase:    v.TMDBImageBase,
 		TMDBQPSLimit:     v.TMDBQPSLimit,
 		ScrapeMinScore:   v.ScrapeMinScore,
@@ -178,6 +180,10 @@ func (s *Server) handleEnhPutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := decodeEnhStringField(raw, "tmdbLanguage", &values.TMDBLanguage, updates, enh.KeyTMDBLanguage); err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	if err := decodeEnhStringField(raw, "tmdbApiBase", &values.TMDBAPIBase, updates, enh.KeyTMDBAPIBase); err != nil {
 		writeErr(w, r, http.StatusBadRequest, err)
 		return
 	}

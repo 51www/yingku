@@ -12,6 +12,7 @@ import (
 const (
 	KeyTMDBAPIKey       = "tmdb_api_key"
 	KeyTMDBLanguage     = "tmdb_language"
+	KeyTMDBAPIBase      = "tmdb_api_base"
 	KeyTMDBImageBase    = "tmdb_image_base"
 	KeyTMDBQPSLimit     = "tmdb_qps_limit"
 	KeyScrapeMinScore   = "scrape_min_score"
@@ -35,6 +36,7 @@ const SecretMask = "••••••••"
 type Values struct {
 	TMDBAPIKey       string
 	TMDBLanguage     string
+	TMDBAPIBase      string
 	TMDBImageBase    string
 	TMDBQPSLimit     int
 	ScrapeMinScore   float64
@@ -54,6 +56,7 @@ type Values struct {
 func Defaults() Values {
 	return Values{
 		TMDBLanguage:     "zh-CN",
+		TMDBAPIBase:      "https://api.themoviedb.org",
 		TMDBImageBase:    "https://image.tmdb.org/t/p",
 		TMDBQPSLimit:     3,
 		ScrapeMinScore:   0.60,
@@ -120,6 +123,9 @@ func Parse(raw map[string]string) Values {
 	if s, ok := raw[KeyTMDBLanguage]; ok {
 		v.TMDBLanguage = s
 	}
+	if s, ok := raw[KeyTMDBAPIBase]; ok && strings.TrimSpace(s) != "" {
+		v.TMDBAPIBase = s
+	}
 	if s, ok := raw[KeyTMDBImageBase]; ok {
 		v.TMDBImageBase = s
 	}
@@ -150,10 +156,14 @@ func validHTTPURL(raw string) bool {
 // Validate checks types and ranges for values accepted through the settings API.
 func (v Values) Validate() error {
 	v.TMDBLanguage = strings.TrimSpace(v.TMDBLanguage)
+	v.TMDBAPIBase = strings.TrimSpace(v.TMDBAPIBase)
 	v.TMDBImageBase = strings.TrimSpace(v.TMDBImageBase)
 	v.LogVarBaseURL = strings.TrimSpace(v.LogVarBaseURL)
 	if v.TMDBLanguage == "" {
 		return fmt.Errorf("tmdbLanguage is required")
+	}
+	if v.TMDBAPIBase != "" && !validHTTPURL(v.TMDBAPIBase) {
+		return fmt.Errorf("tmdbApiBase must be an http(s) URL")
 	}
 	if v.TMDBImageBase != "" && !validHTTPURL(v.TMDBImageBase) {
 		return fmt.Errorf("tmdbImageBase must be an http(s) URL")

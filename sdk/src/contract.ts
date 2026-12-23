@@ -839,6 +839,7 @@ export type Schemas = {
     tmdbApiKey: string;
     tmdbApiKeySet: boolean;
     tmdbLanguage: string;
+    tmdbApiBase: string;
     tmdbImageBase: string;
     tmdbQpsLimit: number;
     scrapeMinScore: number;
@@ -859,6 +860,7 @@ export type Schemas = {
     /** Masked placeholder when configured; write-only. */
     tmdbApiKey?: string;
     tmdbLanguage?: string;
+    tmdbApiBase?: string;
     tmdbImageBase?: string;
     tmdbQpsLimit?: number;
     scrapeMinScore?: number;

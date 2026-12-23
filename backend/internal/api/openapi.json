@@ -14812,6 +14812,9 @@
           "tmdbLanguage": {
             "type": "string"
           },
+          "tmdbApiBase": {
+            "type": "string"
+          },
           "tmdbImageBase": {
             "type": "string"
           },
@@ -14860,6 +14863,7 @@
           "tmdbApiKey",
           "tmdbApiKeySet",
           "tmdbLanguage",
+          "tmdbApiBase",
           "tmdbImageBase",
           "tmdbQpsLimit",
           "scrapeMinScore",
@@ -14884,6 +14888,9 @@
             "description": "Masked placeholder when configured; write-only."
           },
           "tmdbLanguage": {
+            "type": "string"
+          },
+          "tmdbApiBase": {
             "type": "string"
           },
           "tmdbImageBase": {

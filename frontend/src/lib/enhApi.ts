@@ -70,6 +70,7 @@ export type EnhSettings = {
   tmdbApiKey: string;
   tmdbApiKeySet: boolean;
   tmdbLanguage: string;
+  tmdbApiBase: string;
   tmdbImageBase: string;
   tmdbQpsLimit: number;
   scrapeMinScore: number;
