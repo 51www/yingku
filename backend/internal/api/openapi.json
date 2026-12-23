@@ -6567,6 +6567,181 @@
         }
       }
     },
+    "/api/enh/discover": {
+      "get": {
+        "operationId": "get_api_enh_discover",
+        "summary": "Get Douban Discover",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/enhDiscoverResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/enh/follow": {
+      "get": {
+        "operationId": "get_api_enh_follow",
+        "summary": "List Followed Series",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/enhFollowItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_enh_follow",
+        "summary": "Follow Series",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/enhFollowRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "lastSeen": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "key",
+                    "lastSeen"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/enh/follow/{key}": {
+      "delete": {
+        "operationId": "delete_api_enh_follow_key",
+        "summary": "Unfollow Series",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/enh/history": {
       "get": {
         "operationId": "get_api_enh_history",
@@ -6741,6 +6916,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/enhPanSouSearchResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/enh/poster": {
+      "get": {
+        "operationId": "get_api_enh_poster",
+        "summary": "Proxy Enhancement Poster",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -6941,6 +7155,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/enhTvDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/enh/variants/{videoId}": {
+      "get": {
+        "operationId": "get_api_enh_variants_videoId",
+        "summary": "List Enhancement Variants",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "videoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/enhVariant"
+                  }
                 }
               }
             }
@@ -9567,6 +9822,52 @@
           },
           "416": {
             "description": "Range not satisfiable"
+          }
+        }
+      }
+    },
+    "/api/enh/folders": {
+      "get": {
+        "operationId": "get_api_enh_folders",
+        "summary": "List Enhancement Folders",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "drive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/enhFolderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -15556,6 +15857,302 @@
           "folderId",
           "savedCount",
           "scanScheduled"
+        ]
+      },
+      "enhDiscoverItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "year": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "number"
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "subtitle",
+          "year",
+          "type",
+          "rating",
+          "posterUrl",
+          "url"
+        ]
+      },
+      "enhDiscoverResponse": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/enhDiscoverItem"
+            }
+          }
+        },
+        "required": [
+          "category",
+          "label",
+          "total",
+          "items"
+        ]
+      },
+      "enhVariant": {
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "quality": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "videoId",
+          "title",
+          "fileName",
+          "sizeBytes",
+          "quality"
+        ]
+      },
+      "enhFollowItem": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "currentCount": {
+            "type": "integer"
+          },
+          "lastSeen": {
+            "type": "integer"
+          },
+          "newCount": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "currentCount",
+          "lastSeen",
+          "newCount",
+          "updatedAt"
+        ]
+      },
+      "enhFollowRequest": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "episodeCount": {
+            "type": "integer"
+          },
+          "markSeen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "enhFolderDrive": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "videoCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "videoCount"
+        ]
+      },
+      "enhFolderEntry": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "videoCount": {
+            "type": "integer"
+          },
+          "folderCount": {
+            "type": "integer"
+          },
+          "seriesVideoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "videoCount",
+          "folderCount",
+          "seriesVideoId"
+        ]
+      },
+      "enhFolderFile": {
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "dirPath": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "tmdbId": {
+            "type": "integer"
+          },
+          "titleCn": {
+            "type": "string"
+          },
+          "matchStatus": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "episode": {
+            "type": "integer"
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "thumbUrl": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "integer"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "durationSeconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "videoId",
+          "fileName",
+          "title",
+          "dirPath",
+          "mediaType",
+          "tmdbId",
+          "titleCn",
+          "matchStatus",
+          "season",
+          "episode",
+          "posterUrl",
+          "thumbUrl",
+          "publishedAt",
+          "sizeBytes",
+          "durationSeconds"
+        ]
+      },
+      "enhFolderResponse": {
+        "type": "object",
+        "properties": {
+          "drives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/enhFolderDrive"
+            }
+          },
+          "driveId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/enhFolderEntry"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/enhFolderFile"
+            }
+          }
+        },
+        "required": [
+          "drives",
+          "driveId",
+          "path",
+          "folders",
+          "files"
         ]
       }
     },

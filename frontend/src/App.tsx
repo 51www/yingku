@@ -64,6 +64,9 @@ const EnhTvPage = lazy(() => import("@/pages/EnhTvPage"));
 const EnhPlayPage = lazy(() => import("@/pages/EnhPlayPage"));
 const EnhHistoryPage = lazy(() => import("@/pages/EnhHistoryPage"));
 const EnhSearchPage = lazy(() => import("@/pages/EnhSearchPage"));
+const EnhDiscoverPage = lazy(() => import("@/pages/EnhDiscoverPage"));
+const EnhFollowPage = lazy(() => import("@/pages/EnhFollowPage"));
+const EnhFoldersPage = lazy(() => import("@/pages/EnhFoldersPage"));
 
 // Admin child-route skeletons stay out of the public entry chunk. They are
 // fetched together with the layout, so they are ready before a child suspends.
@@ -297,6 +300,36 @@ function OtherRoutes() {
           <RequireAuth>
             <PageSuspense>
               <EnhHistoryPage />
+            </PageSuspense>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/wall/follow"
+        element={
+          <RequireAuth>
+            <PageSuspense>
+              <EnhFollowPage />
+            </PageSuspense>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/wall/discover"
+        element={
+          <RequireAuth>
+            <PageSuspense>
+              <EnhDiscoverPage />
+            </PageSuspense>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/wall/folders"
+        element={
+          <RequireAuth>
+            <PageSuspense>
+              <EnhFoldersPage />
             </PageSuspense>
           </RequireAuth>
         }

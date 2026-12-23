@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { fetchEnhSeries, fetchEnhTvDetail, type EnhTvDetail, type EnhTvEpisode } from "@/lib/enhApi";
+import { fetchEnhFollows, fetchEnhSeries, fetchEnhTvDetail, followEnhSeries, unfollowEnhSeries, type EnhTvDetail, type EnhTvEpisode } from "@/lib/enhApi";
 import "@/styles/enh-wall.css";
 
 const HERO_PALETTES: Array<[string, string]> = [
@@ -37,6 +37,8 @@ export default function EnhTvPage() {
   const videoIdParam = params.videoId || "";
   const [detail, setDetail] = useState<EnhTvDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [followed, setFollowed] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
 
   useEffect(() => {
     if (!videoIdParam && (!Number.isFinite(tmdbId) || tmdbId <= 0)) {
@@ -50,6 +52,41 @@ export default function EnhTvPage() {
       .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "加载失败"); });
     return () => { active = false; };
   }, [tmdbId, videoIdParam]);
+
+  const followKey = useMemo(() => {
+    if (!detail) return "";
+    if (detail.tmdbId > 0) return `tmdb:${detail.tmdbId}`;
+    const first = detail.episodes[0];
+    return first ? `video:${first.videoId}` : "";
+  }, [detail]);
+
+  useEffect(() => {
+    if (!followKey || !detail) { setFollowed(false); return; }
+    let active = true;
+    fetchEnhFollows().then((list) => {
+      if (!active) return;
+      const hit = list.some((item) => item.key === followKey);
+      setFollowed(hit);
+      if (hit && detail.episodes.length > 0) {
+        void followEnhSeries({ key: followKey, title: detail.title, episodeCount: detail.episodes.length }).catch(() => undefined);
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [followKey, detail]);
+
+  async function toggleFollow() {
+    if (!followKey || !detail) return;
+    setFollowBusy(true);
+    try {
+      if (followed) {
+        await unfollowEnhSeries(followKey);
+        setFollowed(false);
+      } else {
+        await followEnhSeries({ key: followKey, title: detail.title, episodeCount: detail.episodes.length });
+        setFollowed(true);
+      }
+    } finally { setFollowBusy(false); }
+  }
 
   const seasons = useMemo(() => (detail ? groupBySeason(detail.episodes) : []), [detail]);
   const overview = detail ? (detail.overview || detail.doubanSummary || "") : "";
@@ -104,6 +141,9 @@ export default function EnhTvPage() {
               <Link className="enh-btn enh-btn--primary" to={`/wall/play/${encodeURIComponent(detail.episodes[0].videoId)}`}>
                 播放第 1 集
               </Link>
+              <button type="button" className="enh-btn enh-btn--ghost" disabled={followBusy} onClick={() => void toggleFollow()}>
+                {followed ? "已追更" : "追更"}
+              </button>
               <Link className="enh-btn enh-btn--ghost" to="/wall">返回海报墙</Link>
             </div>
           )}

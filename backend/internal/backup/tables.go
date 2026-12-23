@@ -161,6 +161,7 @@ var catalogTables = []catalogTable{
 	{name: "enh_media_skip", kind: videoRows},
 	{name: "enh_play_progress", kind: videoRows, includedWhen: selectsUserInfo, merge: mergeEnhPlayProgress},
 	{name: "enh_season_skip", kind: catalogRows},
+	{name: "enh_follow", kind: catalogRows},
 	{name: "enh_danmaku_cache", kind: localRows},
 	{name: "enh_config", kind: secretRows},
 

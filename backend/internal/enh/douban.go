@@ -163,3 +163,65 @@ func (c *DoubanClient) Subject(ctx context.Context, id string) (*DoubanSubject, 
 	_ = strconv.Itoa
 	return subject, nil
 }
+
+type DoubanDiscoverItem struct {
+	ID        string  `json:"id"`
+	Title     string  `json:"title"`
+	Subtitle  string  `json:"subtitle"`
+	Year      string  `json:"year"`
+	Type      string  `json:"type"`
+	Rating    float64 `json:"rating"`
+	PosterURL string  `json:"posterUrl"`
+	URL       string  `json:"url"`
+}
+
+// Collection fetches a Douban subject collection list (hot/showing/top250...).
+func (c *DoubanClient) Collection(ctx context.Context, collectionID string, start, count int) ([]DoubanDiscoverItem, int, error) {
+	if start < 0 {
+		start = 0
+	}
+	if count <= 0 || count > 40 {
+		count = 20
+	}
+	endpoint := fmt.Sprintf("https://m.douban.com/rexxar/api/v2/subject_collection/%s/items?start=%d&count=%d", url.PathEscape(collectionID), start, count)
+	body, err := c.get(ctx, endpoint, "https://m.douban.com/")
+	if err != nil {
+		return nil, 0, err
+	}
+	var raw struct {
+		Total int `json:"total"`
+		Items []struct {
+			ID           string `json:"id"`
+			Title        string `json:"title"`
+			Year         string `json:"year"`
+			Type         string `json:"type"`
+			CardSubtitle string `json:"card_subtitle"`
+			URL          string `json:"url"`
+			Rating       struct {
+				Value float64 `json:"value"`
+			} `json:"rating"`
+			Pic struct {
+				Large  string `json:"large"`
+				Normal string `json:"normal"`
+			} `json:"pic"`
+		} `json:"subject_collection_items"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, 0, fmt.Errorf("douban: decode collection: %w", err)
+	}
+	items := make([]DoubanDiscoverItem, 0, len(raw.Items))
+	for _, it := range raw.Items {
+		if it.ID == "" || it.Title == "" {
+			continue
+		}
+		poster := it.Pic.Large
+		if poster == "" {
+			poster = it.Pic.Normal
+		}
+		items = append(items, DoubanDiscoverItem{
+			ID: it.ID, Title: it.Title, Subtitle: it.CardSubtitle, Year: it.Year, Type: it.Type,
+			Rating: it.Rating.Value, PosterURL: poster, URL: it.URL,
+		})
+	}
+	return items, raw.Total, nil
+}

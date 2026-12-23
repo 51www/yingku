@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { searchPanSou, transferPanSou, type EnhPanSouItem } from "@/lib/enhApi";
 import "@/styles/enh-wall.css";
 
 export default function EnhSearchPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
+  const [history, setHistory] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("enh-search-history") || "[]") as string[]; } catch { return []; }
+  });
   const [items, setItems] = useState<EnhPanSouItem[]>([]);
   const [total, setTotal] = useState(0);
   const [searched, setSearched] = useState(false);
@@ -12,8 +15,8 @@ export default function EnhSearchPage() {
   const [transferring, setTransferring] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
-  async function search() {
-    const q = query.trim();
+  async function search(keyword?: string) {
+    const q = (keyword ?? query).trim();
     if (!q) return;
     setLoading(true);
     setMessage("");
@@ -22,12 +25,23 @@ export default function EnhSearchPage() {
       setItems(res.items);
       setTotal(res.total);
       setSearched(true);
+      setHistory((prev) => {
+        const next = [q, ...prev.filter((item) => item !== q)].slice(0, 10);
+        try { localStorage.setItem("enh-search-history", JSON.stringify(next)); } catch { /* ignore */ }
+        return next;
+      });
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "搜索失败");
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q && q.trim()) void search(q.trim());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function transfer(item: EnhPanSouItem) {
     setTransferring(item.url);
@@ -64,6 +78,14 @@ export default function EnhSearchPage() {
             {loading ? "搜索中…" : "搜索"}
           </button>
         </div>
+        {history.length > 0 && (
+          <div className="enh-search-history">
+            <span>最近搜索</span>
+            {history.map((word) => (
+              <button key={word} type="button" className="enh-chip" onClick={() => { setQuery(word); void search(word); }}>{word}</button>
+            ))}
+          </div>
+        )}
         {message && <div className="enh-error">{message}</div>}
         {searched && !loading && items.length === 0 && !message && (
           <div className="enh-empty"><strong>没有找到夸克资源</strong><span>换个关键词试试。</span></div>

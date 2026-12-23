@@ -278,6 +278,51 @@ export function bindEnhDanmaku(videoId: string, body: { episodeId: string; anime
 export function fetchEnhSeries(videoId: string): Promise<EnhTvDetail> {
   return getJSON<EnhTvDetail>("/api/enh/series/" + encodeURIComponent(videoId));
 }
+export type EnhFolderDrive = {
+  id: string;
+  kind: string;
+  name: string;
+  videoCount: number;
+};
+export type EnhFolderEntry = {
+  name: string;
+  path: string;
+  videoCount: number;
+  folderCount: number;
+  seriesVideoId: string;
+};
+export type EnhFolderFile = {
+  videoId: string;
+  fileName: string;
+  title: string;
+  dirPath: string;
+  mediaType: string;
+  tmdbId: number;
+  titleCn: string;
+  matchStatus: string;
+  season: number;
+  episode: number;
+  posterUrl: string;
+  thumbUrl: string;
+  publishedAt: number;
+  sizeBytes: number;
+  durationSeconds: number;
+};
+export type EnhFolderResponse = {
+  drives: EnhFolderDrive[];
+  driveId: string;
+  path: string;
+  folders: EnhFolderEntry[];
+  files: EnhFolderFile[];
+};
+
+export function fetchEnhFolders(drive?: string, path?: string): Promise<EnhFolderResponse> {
+  const query = new URLSearchParams();
+  if (drive) query.set("drive", drive);
+  if (path) query.set("path", path);
+  const suffix = query.toString() ? "?" + query.toString() : "";
+  return getJSON<EnhFolderResponse>("/api/enh/folders" + suffix);
+}
 export type EnhContinueItem = {
   videoId: string;
   title: string;
@@ -331,4 +376,33 @@ export function transferPanSou(body: { url: string; password?: string; title?: s
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+export type EnhDiscoverItem = {
+  id: string;
+  title: string;
+  subtitle: string;
+  year: string;
+  type: string;
+  rating: number;
+  posterUrl: string;
+  url: string;
+};
+export type EnhDiscoverResponse = { category: string; label: string; total: number; items: EnhDiscoverItem[] };
+export type EnhVariant = { videoId: string; title: string; fileName: string; sizeBytes: number; quality: string };
+
+export function fetchEnhDiscover(category: string, start = 0): Promise<EnhDiscoverResponse> {
+  return getJSON<EnhDiscoverResponse>("/api/enh/discover?category=" + encodeURIComponent(category) + "&start=" + start);
+}
+export function fetchEnhVariants(videoId: string): Promise<EnhVariant[]> {
+  return getJSON<EnhVariant[]>("/api/enh/variants/" + encodeURIComponent(videoId));
+}
+export type EnhFollowItem = { key: string; title: string; currentCount: number; lastSeen: number; newCount: number; updatedAt: number };
+export function fetchEnhFollows(): Promise<EnhFollowItem[]> {
+  return getJSON<EnhFollowItem[]>("/api/enh/follow");
+}
+export function followEnhSeries(body: { key: string; title?: string; episodeCount?: number }): Promise<{ ok: boolean; key: string; lastSeen: number }> {
+  return getJSON("/api/enh/follow", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+export function unfollowEnhSeries(key: string): Promise<{ ok: boolean }> {
+  return getJSON("/api/enh/follow/" + encodeURIComponent(key), { method: "DELETE" });
 }

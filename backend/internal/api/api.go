@@ -101,6 +101,8 @@ type Server struct {
 	EnhanceWorkerConcurrency func() int
 	// QuarkShareTransfer saves a Quark share into the configured drive folder.
 	QuarkShareTransfer func(ctx context.Context, driveID, shareURL, passcode, targetRoot, title string) (*quark.ShareTransferResult, bool, error)
+	// EnhCacheDir stores enhancement caches such as proxied poster images.
+	EnhCacheDir string
 
 	subtitleCacheMu  sync.Mutex
 	subtitleCache    map[string]subtitleCacheEntry
@@ -332,7 +334,14 @@ func (s *Server) RegisterRoutes(r chi.Router, a *auth.Authenticator) {
 		// ENH: enhancement status for the forked frontend. When disabled the UI keeps original behavior.
 		r.With(applog.QuietRequestLog).Get("/api/enh/status", s.handleEnhStatus)
 		r.With(applog.QuietRequestLog).Get("/api/enh/wall", s.handleEnhWall)
+			r.With(applog.QuietRequestLog).Get("/api/enh/folders", s.handleEnhFolders)
 		r.With(applog.QuietRequestLog).Get("/api/enh/continue", s.handleEnhContinueWatching)
+		r.With(applog.QuietRequestLog).Get("/api/enh/discover", s.handleEnhDiscover)
+		r.With(applog.QuietRequestLog).Get("/api/enh/follow", s.handleEnhFollowList)
+		r.With(applog.QuietRequestLog).Post("/api/enh/follow", s.handleEnhFollowUpsert)
+		r.With(applog.QuietRequestLog).Delete("/api/enh/follow/{key}", s.handleEnhFollowDelete)
+		r.With(applog.QuietRequestLog).Get("/api/enh/variants/{videoId}", s.handleEnhVariants)
+		r.With(applog.QuietRequestLog).Get("/api/enh/poster", s.handleEnhPoster)
 		r.With(applog.QuietRequestLog).Get("/api/enh/pansou/search", s.handleEnhPanSouSearch)
 		r.With(applog.QuietRequestLog).Get("/api/enh/history", s.handleEnhHistory)
 		r.Delete("/api/enh/history", s.handleEnhHistoryClear)

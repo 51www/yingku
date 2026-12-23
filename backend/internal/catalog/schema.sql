@@ -590,3 +590,11 @@ CREATE TABLE IF NOT EXISTS enh_config (
     config_value TEXT NOT NULL DEFAULT '',
     updated_at   INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS enh_follow (
+    follow_key   TEXT PRIMARY KEY,
+    title        TEXT NOT NULL DEFAULT '',
+    last_seen    INTEGER NOT NULL DEFAULT 0,
+    created_at   INTEGER NOT NULL DEFAULT 0,
+    updated_at   INTEGER NOT NULL DEFAULT 0
+);

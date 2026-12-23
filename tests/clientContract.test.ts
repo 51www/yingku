@@ -287,6 +287,12 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await settings.preview();
   await enh.status();
   await enh.continueWatching();
+  await enh.listFollows();
+  await enh.followSeries({ key: "tmdb:1", title: "Dune" });
+  await enh.unfollowSeries("tmdb:1");
+  await enh.discover("movie_hot", 0);
+  await enh.variants("v1");
+  await enh.poster("https://img.example/poster.jpg");
   await enh.searchPanSou("地球脉动");
   await enh.transferPanSou({ url: "https://pan.quark.cn/s/abc", password: "", title: "地球脉动" });
   await enh.history();
@@ -294,6 +300,7 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await enh.clearHistory();
   await enh.tv(90228);
   await enh.series("v1");
+  await enh.folders({ drive: "d1", path: "电视剧" });
   await enh.searchDanmaku("Dune");
   await enh.bindDanmaku("v1", { episodeId: "ep-1", animeTitle: "Dune" });
   await enh.unbindDanmaku("v1");

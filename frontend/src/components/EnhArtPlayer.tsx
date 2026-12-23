@@ -5,6 +5,7 @@ import Hls from "hls.js";
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { EnhPlayerOverlay } from "@/components/EnhPlayerOverlay";
 import { EnhDanmakuLayer } from "@/components/EnhDanmakuLayer";
+import { putEnhProgress, type EnhVariant } from "@/lib/enhApi";
 
 type SubtitleItem = { url: string; name?: string; label?: string; type: string; language?: string; ext?: string };
 
@@ -16,6 +17,7 @@ type Props = {
   subtitles?: SubtitleItem[];
   nextVideoId?: string;
   nextTitle?: string;
+  variants?: EnhVariant[];
 };
 
 function formatClock(seconds: number): string {
@@ -29,7 +31,7 @@ function formatClock(seconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideoId, nextTitle }: Props) {
+export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideoId, nextTitle, variants }: Props) {
   const navigate = useNavigate();
   const shellRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -48,6 +50,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
   const [subMenuOpen, setSubMenuOpen] = useState(false);
   const [subtitleOffset, setSubtitleOffset] = useState(0);
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
+  const [lineMenuOpen, setLineMenuOpen] = useState(false);
   const subtitleInitRef = useRef(false);
 
   useEffect(() => {
@@ -180,13 +183,14 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
     const apply = async () => {
       let url = sub.url;
       let type = sub.type;
-      if (subtitleOffset !== 0 && sub.type !== "ass") {
+      if (sub.type !== "ass") {
         try {
           const res = await fetch(sub.url, { credentials: "same-origin" });
           if (!res.ok) throw new Error("subtitle fetch failed");
-          const text = await res.text();
-          const shifted = shiftSubtitleText(text, sub.type, subtitleOffset);
-          objectUrl = URL.createObjectURL(new Blob([shifted], { type: "text/vtt;charset=utf-8" }));
+          const buffer = await res.arrayBuffer();
+          let text = decodeSubtitleBuffer(buffer);
+          if (subtitleOffset !== 0) text = shiftSubtitleText(text, sub.type, subtitleOffset);
+          objectUrl = URL.createObjectURL(new Blob([text], { type: "text/vtt;charset=utf-8" }));
           url = objectUrl;
           type = sub.type === "vtt" ? "vtt" : "srt";
         } catch { /* fall back to original subtitle */ }
@@ -300,6 +304,30 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
               <span style={{ width: `${ratio * 100}%` }} />
             </div>
           </div>
+          {lineMenuOpen && variants && variants.length > 1 && (
+            <div className="enh-sub-menu enh-line-menu">
+              <div className="enh-sub-menu__head">播放线路 / 版本</div>
+              {variants.map((variant) => (
+                <button
+                  key={variant.videoId}
+                  type="button"
+                  className={variant.videoId === videoId ? "is-active" : ""}
+                  onClick={() => {
+                    setLineMenuOpen(false);
+                    if (variant.videoId === videoId) return;
+                    const video = artRef.current?.video;
+                    if (video && video.currentTime > 1 && videoId) {
+                      void putEnhProgress(variant.videoId, { positionS: video.currentTime, durationS: Number.isFinite(video.duration) ? video.duration : 0 }).catch(() => undefined);
+                    }
+                    navigate(`/wall/play/${encodeURIComponent(variant.videoId)}`);
+                  }}
+                >
+                  <strong>{variant.quality}</strong>
+                  <span style={{ color: "var(--text-muted)", marginLeft: 8, fontSize: 11 }}>{variant.fileName}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {subMenuOpen && subtitles && subtitles.length > 0 && (
             <div className="enh-sub-menu">
               <div className="enh-sub-menu__head">选择字幕</div>
@@ -333,9 +361,12 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
             <button type="button" className="enh-tool-text" onClick={() => window.dispatchEvent(new CustomEvent("enh:dm-toggle"))}>弹幕</button>
             <button type="button" className="enh-tool-text" onClick={() => window.dispatchEvent(new CustomEvent("enh:dm-panel"))}>弹幕设置</button>
             <button type="button" className="enh-tool-text" onClick={() => window.dispatchEvent(new CustomEvent("enh:skip-panel"))}>片头片尾</button>
-            <button type="button" className="enh-tool-text" onClick={() => { if (subtitles && subtitles.length > 0) setSubMenuOpen((v) => !v); }} disabled={!subtitles || subtitles.length === 0}>
+            <button type="button" className="enh-tool-text" onClick={() => { if (subtitles && subtitles.length > 0) { setSubMenuOpen((v) => !v); setLineMenuOpen(false); } }} disabled={!subtitles || subtitles.length === 0}>
               {subtitleIndex >= 0 ? `字幕 ${subtitleIndex + 1}` : "字幕"}
             </button>
+            {variants && variants.length > 1 && (
+              <button type="button" className="enh-tool-text" onClick={() => { setLineMenuOpen((v) => !v); setSubMenuOpen(false); }}>线路 {variants.length}</button>
+            )}
             {nextVideoId && (
               <button type="button" className="enh-tool-text" onClick={() => navigate(`/wall/play/${encodeURIComponent(nextVideoId)}`)}>下一集</button>
             )}
@@ -378,4 +409,13 @@ function shiftSubtitleText(text: string, type: string, offset: number): string {
       return formatSubTime(seconds, sep);
     });
   }).join("\n");
+}
+function decodeSubtitleBuffer(buffer: ArrayBuffer): string {
+  const attempts = ["utf-8", "gb18030", "big5"];
+  for (const encoding of attempts) {
+    try {
+      return new TextDecoder(encoding, { fatal: encoding === "utf-8" }).decode(buffer);
+    } catch { /* try next */ }
+  }
+  return new TextDecoder("utf-8").decode(buffer);
 }

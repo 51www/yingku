@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { EnhArtPlayer } from "@/components/EnhArtPlayer";
-import { fetchEnhMedia, fetchEnhSeries, type EnhMediaDetail, type EnhTvDetail, type EnhTvEpisode } from "@/lib/enhApi";
+import { fetchEnhMedia, fetchEnhSeries, fetchEnhVariants, type EnhMediaDetail, type EnhTvDetail, type EnhTvEpisode, type EnhVariant } from "@/lib/enhApi";
 import { fetchVideoSubtitles } from "@/data/videos";
 import brandIconUrl from "@/assets/brand-icon.png";
 import "@/styles/enh-wall.css";
@@ -38,6 +38,7 @@ export default function EnhPlayPage() {
   const [subtitles, setSubtitles] = useState<SubtitleItem[]>([]);
   const [panelOpen, setPanelOpen] = useState(true);
   const [episodePages, setEpisodePages] = useState<Record<number, number>>({});
+  const [variants, setVariants] = useState<EnhVariant[]>([]);
 
   useEffect(() => {
     if (!id) { setError("缺少视频 ID"); return; }
@@ -53,6 +54,7 @@ export default function EnhPlayPage() {
       .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "加载失败"); });
     fetchEnhMedia(id).then((data) => { if (active) setMeta(data); }).catch(() => undefined);
     fetchEnhSeries(id).then((data) => { if (active) setSeries(data); }).catch(() => { if (active) setSeries(null); });
+    fetchEnhVariants(id).then((list) => { if (active) setVariants(list); }).catch(() => { if (active) setVariants([]); });
     fetchVideoSubtitles(id)
       .then((list) => { if (active) setSubtitles((list || []).filter((s) => s.url && (s.type === "vtt" || s.type === "srt" || s.type === "ass")) as SubtitleItem[]); })
       .catch(() => undefined);
@@ -145,6 +147,7 @@ export default function EnhPlayPage() {
             subtitles={subtitles}
             nextVideoId={nextVideo?.videoId}
             nextTitle={nextVideo?.title}
+            variants={variants}
           />
         </div>
         {panelOpen && (

@@ -681,6 +681,73 @@ export type Schemas = {
     episodeTitle: string;
     episodeId: string;
   };
+  enhDiscoverItem: {
+    id: string;
+    title: string;
+    subtitle: string;
+    year: string;
+    type: string;
+    rating: number;
+    posterUrl: string;
+    url: string;
+  };
+  enhDiscoverResponse: {
+    category: string;
+    label: string;
+    total: number;
+    items: Schemas["enhDiscoverItem"][];
+  };
+  enhFolderDrive: {
+    id: string;
+    kind: string;
+    name: string;
+    videoCount: number;
+  };
+  enhFolderEntry: {
+    name: string;
+    path: string;
+    videoCount: number;
+    folderCount: number;
+    seriesVideoId: string;
+  };
+  enhFolderFile: {
+    videoId: string;
+    fileName: string;
+    title: string;
+    dirPath: string;
+    mediaType: string;
+    tmdbId: number;
+    titleCn: string;
+    matchStatus: string;
+    season: number;
+    episode: number;
+    posterUrl: string;
+    thumbUrl: string;
+    publishedAt: number;
+    sizeBytes: number;
+    durationSeconds: number;
+  };
+  enhFolderResponse: {
+    drives: Schemas["enhFolderDrive"][];
+    driveId: string;
+    path: string;
+    folders: Schemas["enhFolderEntry"][];
+    files: Schemas["enhFolderFile"][];
+  };
+  enhFollowItem: {
+    key: string;
+    title: string;
+    currentCount: number;
+    lastSeen: number;
+    newCount: number;
+    updatedAt: number;
+  };
+  enhFollowRequest: {
+    key: string;
+    title?: string;
+    episodeCount?: number;
+    markSeen?: boolean;
+  };
   enhMediaDetail: {
     videoId: string;
     title: string;
@@ -851,6 +918,13 @@ export type Schemas = {
     overview: string;
     matchStatus: string;
     voteAverage: number;
+  };
+  enhVariant: {
+    videoId: string;
+    title: string;
+    fileName: string;
+    sizeBytes: number;
+    quality: string;
   };
   enhWallItem: {
     videoId: string;

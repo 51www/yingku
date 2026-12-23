@@ -201,6 +201,9 @@ export default function EnhWallPage() {
             onChange={(event) => { setQuery(event.target.value); setPage(1); }}
             aria-label="搜索片名"
           />
+          <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/folders">文件目录</Link>
+          <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/discover">发现</Link>
+          <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/follow">追更</Link>
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/search">资源搜索</Link>
           <Link className="enh-btn enh-btn--ghost enh-history-link" to="/wall/history">观看历史</Link>
           <span className="enh-count">共 {total} 部</span>

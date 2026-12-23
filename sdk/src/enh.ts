@@ -13,6 +13,11 @@ export type EnhBindResult = Schema<"enhBindResult">;
 export type EnhWallItem = Schema<"enhWallItem">;
 export type EnhWallResponse = Schema<"enhWallResponse">;
 export type EnhContinueItem = Schema<"enhContinueItem">;
+export type EnhDiscoverItem = Schema<"enhDiscoverItem">;
+export type EnhDiscoverResponse = Schema<"enhDiscoverResponse">;
+export type EnhVariant = Schema<"enhVariant">;
+export type EnhFollowItem = Schema<"enhFollowItem">;
+export type EnhFollowRequest = Schema<"enhFollowRequest">;
 export type EnhPanSouItem = Schema<"enhPanSouItem">;
 export type EnhPanSouSearchResponse = Schema<"enhPanSouSearchResponse">;
 export type EnhPanSouTransferRequest = Schema<"enhPanSouTransferRequest">;
@@ -28,6 +33,10 @@ export type EnhDanmakuSearchItem = Schema<"enhDanmakuSearchItem">;
 export type EnhDanmakuBindRequest = Schema<"enhDanmakuBindRequest">;
 export type EnhDanmakuBind = Schema<"enhDanmakuBind">;
 export type EnhTvDetail = Schema<"enhTvDetail">;
+export type EnhFolderDrive = Schema<"enhFolderDrive">;
+export type EnhFolderEntry = Schema<"enhFolderEntry">;
+export type EnhFolderFile = Schema<"enhFolderFile">;
+export type EnhFolderResponse = Schema<"enhFolderResponse">;
 
 export function createEnhClient(http: Transport) {
   return {
@@ -44,12 +53,25 @@ export function createEnhClient(http: Transport) {
     status: () => http.request<EnhStatus>("/api/enh/status"),
     continueWatching: () => http.request<EnhContinueItem[]>("/api/enh/continue"),
     history: () => http.request<EnhContinueItem[]>("/api/enh/history"),
+    listFollows: () => http.request<EnhFollowItem[]>("/api/enh/follow"),
+    followSeries: (body: EnhFollowRequest) => http.request<{ ok: boolean; key: string; lastSeen: number }>("/api/enh/follow", { method: "POST", body: JSON.stringify(body) }),
+    unfollowSeries: (key: string) => http.request<{ ok: boolean }>("/api/enh/follow/" + encodeURIComponent(key), { method: "DELETE" }),
+    discover: (category = "movie_hot", start = 0) => http.request<EnhDiscoverResponse>("/api/enh/discover?category=" + encodeURIComponent(category) + "&start=" + start),
+    variants: (videoId: string) => http.request<EnhVariant[]>("/api/enh/variants/" + encodeURIComponent(videoId)),
+    poster: (u: string) => http.request<unknown>("/api/enh/poster?u=" + encodeURIComponent(u)),
     searchPanSou: (q: string) => http.request<EnhPanSouSearchResponse>("/api/enh/pansou/search?q=" + encodeURIComponent(q)),
     transferPanSou: (body: EnhPanSouTransferRequest) => http.request<EnhPanSouTransferResponse>("/admin/api/enh/pansou/transfer", { method: "POST", body: JSON.stringify(body) }),
     deleteHistory: (videoId: string) => http.request<{ ok: boolean }>("/api/enh/history/" + encodeURIComponent(videoId), { method: "DELETE" }),
     clearHistory: () => http.request<{ ok: boolean }>("/api/enh/history", { method: "DELETE" }),
     tv: (tmdbId: number) => http.request<EnhTvDetail>("/api/enh/tv/" + tmdbId),
     series: (videoId: string) => http.request<EnhTvDetail>("/api/enh/series/" + encodeURIComponent(videoId)),
+    folders: (params: { drive?: string; path?: string } = {}) => {
+      const query = new URLSearchParams();
+      if (params.drive) query.set("drive", params.drive);
+      if (params.path) query.set("path", params.path);
+      const suffix = query.toString() ? "?" + query.toString() : "";
+      return http.request<EnhFolderResponse>("/api/enh/folders" + suffix);
+    },
     searchDanmaku: (q: string) => http.request<EnhDanmakuSearchItem[]>("/api/enh/danmaku/search?q=" + encodeURIComponent(q)),
     bindDanmaku: (videoId: string, body: EnhDanmakuBindRequest) =>
       http.request<EnhDanmakuBind>("/api/enh/danmaku/" + encodeURIComponent(videoId) + "/bind", { method: "POST", body: JSON.stringify(body) }),

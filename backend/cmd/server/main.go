@@ -328,6 +328,7 @@ func main() {
 		EnhanceAutoScrapeOnScan:  func() bool { return cfg.Enhance.AutoScrapeOnScan },
 		EnhanceWorkerConcurrency: func() int { return cfg.Enhance.WorkerConcurrency },
 		QuarkShareTransfer:       app.transferQuarkShare,
+		EnhCacheDir:              filepath.Join(cfg.Storage.DataDir, "enh-cache"),
 	}
 	app.onTagsChanged = apiServer.InvalidateTagCache
 
