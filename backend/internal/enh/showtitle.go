@@ -14,6 +14,7 @@ var (
 	rePureSeasonEN    = regexp.MustCompile("(?i)^(?:season[\\s._-]*\\d{1,2}|s\\d{1,2})$")
 	reBracketShow     = regexp.MustCompile("《([^》]{1,80})》|「([^」]{1,80})」|『([^』]{1,80})』")
 	reAngleStrip      = regexp.MustCompile("[《》「」『』]")
+	reEpisodeCountHint = regexp.MustCompile("(?:全|共)?\\s*\\d+\\s*集")
 )
 
 var genericShowDirs = map[string]bool{
@@ -221,6 +222,12 @@ func ShowTitleFromFileName(fileName string) string {
 // title, while still extracting season/episode numbers from the file name.
 func ParseVideoSource(fileName, title, dirPath string) ParsedName {
 	parsed := ParseFileName(fileName)
+	if !parsed.IsTV && reEpisodeCountHint.MatchString(fileName+" "+dirPath) {
+		parsed.IsTV = true
+		if parsed.Season == 0 {
+			parsed.Season = 1
+		}
+	}
 	if strings.TrimSpace(parsed.Query) == "" {
 		fromTitle := ParseFileName(title)
 		parsed.Query = fromTitle.Query

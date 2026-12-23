@@ -41,7 +41,7 @@ type DoubanClient struct {
 }
 
 func NewDoubanClient() *DoubanClient {
-	return &DoubanClient{httpClient: &http.Client{Timeout: 6 * time.Second}}
+	return &DoubanClient{httpClient: &http.Client{Timeout: 3 * time.Second}}
 }
 
 func (c *DoubanClient) get(ctx context.Context, endpoint, referer string) ([]byte, error) {

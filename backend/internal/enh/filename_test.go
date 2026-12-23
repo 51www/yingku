@@ -75,6 +75,12 @@ func TestParseVideoSourceUsesShowFolderName(t *testing.T) {
 			ParsedName{Query: "Dune Prophecy", Year: 2024, Season: 1, Episode: 3, IsTV: true},
 		},
 		{
+			"episode count in folder marks tv",
+			"软体动物的秘密世界.mp4",
+			"纪录片/软体动物的秘密世界（普通话1集1080P超清）",
+			ParsedName{Query: "软体动物的秘密世界", Season: 1, IsTV: true},
+		},
+		{
 			"movie keeps file title",
 			"Interstellar.2014.1080p.mkv",
 			"电影/星际穿越",

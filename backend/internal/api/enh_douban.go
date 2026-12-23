@@ -30,7 +30,7 @@ func fetchDoubanSubject(ctx context.Context, title string, season int) *enh.Doub
 			return entry.subject
 		}
 	}
-	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	reqCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	client := enh.NewDoubanClient()
 	query := title
@@ -42,6 +42,7 @@ func fetchDoubanSubject(ctx context.Context, title string, season int) *enh.Doub
 		candidates, err = client.Search(reqCtx, title)
 	}
 	if err != nil || len(candidates) == 0 {
+		doubanCache.Store(cacheKey, doubanCacheEntry{expires: time.Now().Add(5 * time.Minute)})
 		return nil
 	}
 	best := candidates[0]
@@ -60,6 +61,7 @@ func fetchDoubanSubject(ctx context.Context, title string, season int) *enh.Doub
 	}
 	subject, err := client.Subject(reqCtx, best.ID)
 	if err != nil || subject == nil {
+		doubanCache.Store(cacheKey, doubanCacheEntry{expires: time.Now().Add(5 * time.Minute)})
 		return nil
 	}
 	if subject.Title == "" {
