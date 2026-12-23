@@ -1,0 +1,59 @@
+package catalog
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+)
+
+func TestEnhMediaMetaLockedRowsSurviveAutoUpsert(t *testing.T) {
+	cat, err := Open(filepath.Join(t.TempDir(), "enh-meta.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cat.Close() })
+	ctx := context.Background()
+
+	auto := &EnhMediaMeta{
+		VideoID: "drive-file1", FilePath: "Movies/Interstellar.2014.1080p.mkv", StorageID: "drive",
+		MediaType: "movie", TMDBID: 157336, TitleCN: "星际穿越", Year: 2014,
+		GenresJSON: `["科幻","冒险"]`, MatchStatus: "auto", MatchScore: 0.93,
+	}
+	if err := cat.UpsertEnhMediaMeta(ctx, auto); err != nil {
+		t.Fatal(err)
+	}
+	got, err := cat.GetEnhMediaMeta(ctx, "drive-file1")
+	if err != nil || got.TMDBID != 157336 || got.MatchStatus != "auto" || got.TitleCN != "星际穿越" || got.Locked {
+		t.Fatalf("auto meta = %+v err=%v", got, err)
+	}
+
+	manual := *got
+	manual.TMDBID = 42
+	manual.TitleCN = "手动修正"
+	manual.MatchStatus = "manual"
+	manual.Locked = true
+	if err := cat.UpsertEnhMediaMeta(ctx, &manual); err != nil {
+		t.Fatal(err)
+	}
+	got, err = cat.GetEnhMediaMeta(ctx, "drive-file1")
+	if err != nil || got.TMDBID != 42 || !got.Locked || got.MatchStatus != "manual" {
+		t.Fatalf("manual meta = %+v err=%v", got, err)
+	}
+
+	// A later automatic scrape must not overwrite the locked row.
+	overwrite := *auto
+	overwrite.TMDBID = 999
+	overwrite.TitleCN = "被覆盖"
+	overwrite.MatchStatus = "auto"
+	if err := cat.UpsertEnhMediaMeta(ctx, &overwrite); err != nil {
+		t.Fatal(err)
+	}
+	got, err = cat.GetEnhMediaMeta(ctx, "drive-file1")
+	if err != nil || got.TMDBID != 42 || got.TitleCN != "手动修正" || !got.Locked {
+		t.Fatalf("locked row overwritten: %+v err=%v", got, err)
+	}
+
+	if _, err := cat.GetEnhMediaMeta(ctx, "missing"); err == nil {
+		t.Fatal("missing row should return sql.ErrNoRows")
+	}
+}

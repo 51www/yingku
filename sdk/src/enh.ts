@@ -1,0 +1,74 @@
+import type { Transport } from "./http.js";
+import type { Schema } from "./contract.js";
+
+export type EnhStatus = Schema<"enhStatus">;
+export type EnhSettings = Schema<"enhSettings">;
+export type EnhSettingsUpdate = Schema<"enhSettingsUpdate">;
+export type EnhPendingItem = Schema<"enhPendingItem">;
+export type EnhCandidate = Schema<"enhCandidate">;
+export type EnhScrapeRequest = Schema<"enhScrapeRequest">;
+export type EnhScrapeResponse = Schema<"enhScrapeResponse">;
+export type EnhBindRequest = Schema<"enhBindRequest">;
+export type EnhBindResult = Schema<"enhBindResult">;
+export type EnhWallItem = Schema<"enhWallItem">;
+export type EnhWallResponse = Schema<"enhWallResponse">;
+export type EnhMediaDetail = Schema<"enhMediaDetail">;
+export type EnhSkip = Schema<"enhSkip">;
+export type EnhSkipRequest = Schema<"enhSkipRequest">;
+export type EnhProgress = Schema<"enhProgress">;
+export type EnhProgressRequest = Schema<"enhProgressRequest">;
+export type EnhDanmakuItem = Schema<"enhDanmakuItem">;
+export type EnhDanmakuResponse = Schema<"enhDanmakuResponse">;
+export type EnhDanmakuSearchItem = Schema<"enhDanmakuSearchItem">;
+export type EnhDanmakuBindRequest = Schema<"enhDanmakuBindRequest">;
+export type EnhDanmakuBind = Schema<"enhDanmakuBind">;
+export type EnhTvDetail = Schema<"enhTvDetail">;
+
+export function createEnhClient(http: Transport) {
+  return {
+    wall: (params: { page?: number; size?: number; type?: string; sort?: string; q?: string } = {}) => {
+      const query = new URLSearchParams();
+      if (params.page) query.set("page", String(params.page));
+      if (params.size) query.set("size", String(params.size));
+      if (params.type) query.set("type", params.type);
+      if (params.sort) query.set("sort", params.sort);
+      if (params.q) query.set("q", params.q);
+      const suffix = query.toString() ? "?" + query.toString() : "";
+      return http.request<EnhWallResponse>("/api/enh/wall" + suffix);
+    },
+    status: () => http.request<EnhStatus>("/api/enh/status"),
+    tv: (tmdbId: number) => http.request<EnhTvDetail>("/api/enh/tv/" + tmdbId),
+    searchDanmaku: (q: string) => http.request<EnhDanmakuSearchItem[]>("/api/enh/danmaku/search?q=" + encodeURIComponent(q)),
+    bindDanmaku: (videoId: string, body: EnhDanmakuBindRequest) =>
+      http.request<EnhDanmakuBind>("/api/enh/danmaku/" + encodeURIComponent(videoId) + "/bind", { method: "POST", body: JSON.stringify(body) }),
+    unbindDanmaku: (videoId: string) =>
+      http.request<{ ok: boolean }>("/api/enh/danmaku/" + encodeURIComponent(videoId) + "/bind", { method: "DELETE" }),
+    getDanmaku: (videoId: string, refresh = false) =>
+      http.request<EnhDanmakuResponse>("/api/enh/danmaku/" + encodeURIComponent(videoId) + (refresh ? "?refresh=1" : "")),
+    cleanCache: () => http.request<{ deleted: number }>("/admin/api/enh/cache/clean", { method: "POST" }),
+    media: (videoId: string) => http.request<EnhMediaDetail>("/api/enh/media/" + encodeURIComponent(videoId)),
+    putSkip: (videoId: string, body: EnhSkipRequest) =>
+      http.request<EnhSkip>("/api/enh/skip/" + encodeURIComponent(videoId), { method: "PUT", body: JSON.stringify(body) }),
+    putProgress: (videoId: string, body: EnhProgressRequest) =>
+      http.request<EnhProgress>("/api/enh/progress/" + encodeURIComponent(videoId), { method: "PUT", body: JSON.stringify(body) }),
+    getSettings: () => http.request<EnhSettings>("/admin/api/enh/settings"),
+    updateSettings: (body: EnhSettingsUpdate) =>
+      http.request<EnhSettings>("/admin/api/enh/settings", { method: "PUT", body: JSON.stringify(body) }),
+    listPending: () => http.request<EnhPendingItem[]>("/admin/api/enh/pending"),
+    searchTMDB: (params: { q: string; year?: number; type?: string }) => {
+      const query = new URLSearchParams({ q: params.q });
+      if (params.year) query.set("year", String(params.year));
+      if (params.type) query.set("type", params.type);
+      return http.request<EnhCandidate[]>("/admin/api/enh/tmdb/search?" + query.toString());
+    },
+    scrapeBatch: (body: EnhScrapeRequest) =>
+      http.request<EnhScrapeResponse>("/admin/api/enh/scrape/batch", { method: "POST", body: JSON.stringify(body) }),
+    bindMedia: (videoId: string, body: EnhBindRequest) =>
+      http.request<EnhBindResult>("/admin/api/enh/media/" + encodeURIComponent(videoId) + "/bind", {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    unbindMedia: (videoId: string) =>
+      http.request<{ ok: boolean }>("/admin/api/enh/media/" + encodeURIComponent(videoId) + "/bind", { method: "DELETE" }),
+  };
+}

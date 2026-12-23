@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0A0C11" />
+  <title>影库</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.4" y="5" width="3.6" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.6a7.4 7.4 0 0 1 0 10.8"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-dm" viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-4.5 3.5v-3.5H4z"/><path d="M8 9.5h8M8 12.6h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13.5 6.5 5h11L20 13.5V19H4z"/><path d="M4 13.5h4.5l1.2 2h4.6l1.2-2H20"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5.5l9 6.5-9 6.5z" fill="currentColor" stroke="none"/><path d="M18 5.5v13"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5.5l8 6.5-8 6.5zM13.5 5.5L21 12l-7.5 6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.4"/><circle cx="6" cy="17" r="2.4"/><path d="M8 8.4 20 17M8 15.6 20 7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 1 7"/><path d="M19 4v4h-4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.4 6 .8-4.4 4.2 1.1 5.9L12 17.1 6.7 19.9l1.1-5.9L3.4 9.8l6-.8z" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+
+  <div class="ambient" aria-hidden="true"><span class="ambient-a"></span><span class="ambient-b"></span></div>
+
+  <header id="topbar">
+    <button class="brand" data-view="home" aria-label="返回影库首页">
+      <span class="brand-mark">影</span>
+      <span class="brand-text">影库</span>
+    </button>
+    <nav class="topnav" aria-label="主导航">
+      <button class="navlink active" data-view="home">首页</button>
+      <button class="navlink" data-view="library">片库</button>
+    </nav>
+    <div class="top-actions">
+      <div class="search-wrap" id="searchWrap">
+        <input id="globalSearch" type="search" placeholder="搜索片名、类型…" autocomplete="off" />
+        <button class="icon-btn" id="searchBtn" aria-label="搜索"><svg class="icon"><use href="#i-search"/></svg></button>
+      </div>
+      <button class="icon-btn pending-btn" id="pendingBtn" aria-label="待整理">
+        <svg class="icon"><use href="#i-inbox"/></svg><span class="dot-badge">2</span>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="设置与整理"><svg class="icon"><use href="#i-sliders"/></svg></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="view-home" class="view"></section>
+    <section id="view-library" class="view hidden"></section>
+    <section id="view-detail" class="view hidden"></section>
+    <section id="view-settings" class="view hidden"></section>
+  </main>
+
+  <div id="playerView" class="player hidden"></div>
+  <div id="modalRoot"></div>
+  <div id="toastRoot"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

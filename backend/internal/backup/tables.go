@@ -153,6 +153,17 @@ var catalogTables = []catalogTable{
 		}},
 	},
 
+	// ENH: library enhancement tables. Meta/bind/skip/progress follow the
+	// video record; season defaults follow global catalog data. Danmaku cache
+	// and config (which holds TMDB key / LogVar token) are deployment-local.
+	{name: "enh_media_meta", kind: videoRows},
+	{name: "enh_danmaku_bind", kind: videoRows},
+	{name: "enh_media_skip", kind: videoRows},
+	{name: "enh_play_progress", kind: videoRows, includedWhen: selectsUserInfo, merge: mergeEnhPlayProgress},
+	{name: "enh_season_skip", kind: catalogRows},
+	{name: "enh_danmaku_cache", kind: localRows},
+	{name: "enh_config", kind: secretRows},
+
 	{name: "drive_scan_misses", kind: driveState, ownerColumn: "drive_id"},
 	{name: "drive_skip_cleanup_legacy_dirs", kind: driveState, ownerColumn: "drive_id"},
 

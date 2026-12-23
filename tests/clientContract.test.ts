@@ -277,6 +277,7 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   const videos = trackMethodCalls("videos", rawClient.videos, calledMethods);
   const playback = trackMethodCalls("playback", rawClient.playback, calledMethods);
   const frontend = trackMethodCalls("frontend", rawClient.frontend, calledMethods);
+  const enh = trackMethodCalls("enh", rawClient.enh, calledMethods);
   const settings = trackMethodCalls("settings", rawClient.settings, calledMethods);
   const admin = trackMethodCalls("admin", rawClient.admin, calledMethods);
 
@@ -284,6 +285,24 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await rawClient.server();
   await settings.theme();
   await settings.preview();
+  await enh.status();
+  await enh.tv(90228);
+  await enh.searchDanmaku("Dune");
+  await enh.bindDanmaku("v1", { episodeId: "ep-1", animeTitle: "Dune" });
+  await enh.unbindDanmaku("v1");
+  await enh.getDanmaku("v1", true);
+  await enh.cleanCache();
+  await enh.media("v1");
+  await enh.putSkip("v1", { introEnd: 80, outroStart: 2600, applySeason: true });
+  await enh.putProgress("v1", { positionS: 120, durationS: 2700 });
+  await enh.wall({ page: 1, size: 12, type: "all", sort: "recent" });
+  await enh.getSettings();
+  await enh.updateSettings({ tmdbLanguage: "zh-CN", danmakuDefaultOn: true });
+  await enh.listPending();
+  await enh.searchTMDB({ q: "Dune", type: "tv" });
+  await enh.scrapeBatch({ scope: "pending", limit: 5 });
+  await enh.bindMedia("v1", { tmdbId: 1, mediaType: "tv", season: 1, episode: 1 });
+  await enh.unbindMedia("v1");
 
   // Auth
   await auth.setupStatus();
@@ -483,6 +502,7 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
     ["videos", rawClient.videos],
     ["playback", rawClient.playback],
     ["frontend", rawClient.frontend],
+    ["enh", rawClient.enh],
     ["settings", rawClient.settings],
     ["admin", rawClient.admin],
   ] as const) {

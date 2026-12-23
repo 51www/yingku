@@ -498,3 +498,95 @@ CREATE TABLE IF NOT EXISTS crawler_upload_tasks (
 );
 CREATE INDEX IF NOT EXISTS idx_crawler_upload_parent ON crawler_upload_tasks(parent_task_id);
 CREATE INDEX IF NOT EXISTS idx_crawler_upload_drive ON crawler_upload_tasks(drive_id);
+
+
+-- ============================================================
+-- 影库增强表（ENH）
+-- 主键关联 videos.id（格式 <drive>-<fileID>）；时间戳为 Unix 毫秒。
+-- 新增表必须同步注册到 backend/internal/backup/tables.go。
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS enh_media_meta (
+    video_id         TEXT PRIMARY KEY,
+    file_path        TEXT NOT NULL DEFAULT '',
+    storage_id       TEXT NOT NULL DEFAULT '',
+    media_type       TEXT NOT NULL DEFAULT 'unknown', -- movie | tv | unknown
+    tmdb_id          INTEGER,
+    title_cn         TEXT NOT NULL DEFAULT '',
+    title_original   TEXT NOT NULL DEFAULT '',
+    year             INTEGER,
+    overview         TEXT NOT NULL DEFAULT '',
+    poster_path      TEXT NOT NULL DEFAULT '',
+    backdrop_path    TEXT NOT NULL DEFAULT '',
+    vote_average     REAL,
+    runtime_min      INTEGER,
+    genres           TEXT NOT NULL DEFAULT '[]',      -- JSON array
+    season           INTEGER,
+    episode          INTEGER,
+    match_status     TEXT NOT NULL DEFAULT 'pending', -- pending | auto | manual | failed
+    match_score      REAL,
+    locked           INTEGER NOT NULL DEFAULT 0,
+    created_at       INTEGER NOT NULL DEFAULT 0,
+    updated_at       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_enh_meta_tmdb   ON enh_media_meta(tmdb_id);
+CREATE INDEX IF NOT EXISTS idx_enh_meta_status ON enh_media_meta(match_status);
+CREATE INDEX IF NOT EXISTS idx_enh_meta_type   ON enh_media_meta(media_type, year);
+
+CREATE TABLE IF NOT EXISTS enh_danmaku_bind (
+    video_id      TEXT PRIMARY KEY,
+    provider      TEXT NOT NULL DEFAULT 'logvar',
+    episode_id    TEXT NOT NULL,
+    anime_id      TEXT NOT NULL DEFAULT '',
+    anime_title   TEXT NOT NULL DEFAULT '',
+    episode_title TEXT NOT NULL DEFAULT '',
+    bind_type     TEXT NOT NULL DEFAULT 'manual', -- manual | auto
+    status        TEXT NOT NULL DEFAULT 'ready',  -- pending | ready | failed | stale
+    updated_at    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_enh_bind_episode ON enh_danmaku_bind(episode_id);
+
+CREATE TABLE IF NOT EXISTS enh_danmaku_cache (
+    episode_id TEXT PRIMARY KEY,
+    items_json TEXT NOT NULL,                     -- [{time,mode,color,text}]
+    item_count INTEGER NOT NULL DEFAULT 0,
+    fetched_at INTEGER NOT NULL DEFAULT 0,
+    expire_at  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_enh_cache_expire ON enh_danmaku_cache(expire_at);
+
+CREATE TABLE IF NOT EXISTS enh_media_skip (
+    video_id    TEXT PRIMARY KEY,
+    intro_end   REAL,
+    outro_start REAL,
+    source      TEXT NOT NULL DEFAULT 'manual',   -- manual | auto | season_default
+    confidence  REAL,
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    updated_at  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS enh_season_skip (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    tmdb_id     INTEGER NOT NULL,
+    season      INTEGER NOT NULL,
+    intro_end   REAL,
+    outro_start REAL,
+    updated_at  INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(tmdb_id, season)
+);
+
+CREATE TABLE IF NOT EXISTS enh_play_progress (
+    user_id    INTEGER NOT NULL,
+    video_id   TEXT NOT NULL,
+    position_s REAL NOT NULL DEFAULT 0,
+    duration_s REAL,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(user_id, video_id)
+);
+CREATE INDEX IF NOT EXISTS idx_enh_progress_video ON enh_play_progress(video_id);
+
+CREATE TABLE IF NOT EXISTS enh_config (
+    config_key   TEXT PRIMARY KEY,
+    config_value TEXT NOT NULL DEFAULT '',
+    updated_at   INTEGER NOT NULL DEFAULT 0
+);

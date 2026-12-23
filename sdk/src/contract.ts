@@ -592,6 +592,243 @@ export type Schemas = {
     keepVideoId: string;
     mergeVideoId: string;
   };
+  enhBindRequest: {
+    tmdbId: number;
+    mediaType: string;
+    season?: number;
+    episode?: number;
+  };
+  enhBindResult: {
+    ok: boolean;
+    videoId: string;
+    tmdbId: number;
+    mediaType: string;
+    matchStatus: string;
+  };
+  enhCacheCleanResult: {
+    deleted: number;
+  };
+  enhCandidate: {
+    tmdbId: number;
+    mediaType: string;
+    title: string;
+    originalTitle: string;
+    year: number;
+    overview: string;
+    posterUrl: string;
+    backdropUrl: string;
+    voteAverage: number;
+    popularity: number;
+  };
+  enhDanmakuBind: {
+    videoId: string;
+    episodeId: string;
+    animeId: string;
+    animeTitle: string;
+    episodeTitle: string;
+    bindType: string;
+    status: string;
+  };
+  enhDanmakuBindRequest: {
+    episodeId: string;
+    animeId?: string;
+    animeTitle?: string;
+    episodeTitle?: string;
+  };
+  enhDanmakuItem: {
+    time: number;
+    mode: number;
+    color: string;
+    text: string;
+  };
+  enhDanmakuResponse: {
+    bound: boolean;
+    items: Schemas["enhDanmakuItem"][];
+    count: number;
+    cachedAt: number;
+    stale: boolean;
+    source: {
+      animeTitle: string;
+      episodeTitle: string;
+      episodeId: string;
+    } | null;
+  };
+  enhDanmakuSearchItem: {
+    episodeId: string;
+    animeId: string;
+    animeTitle: string;
+    episodeTitle: string;
+    provider: string;
+    danmakuCount: number;
+  };
+  enhDanmakuSource: {
+    animeTitle: string;
+    episodeTitle: string;
+    episodeId: string;
+  };
+  enhMediaDetail: {
+    videoId: string;
+    title: string;
+    fileName: string;
+    mediaType: string;
+    tmdbId: number;
+    year: number;
+    season: number;
+    episode: number;
+    matchStatus: string;
+    matchScore: number;
+    posterUrl: string;
+    backdropUrl: string;
+    introEnd: number;
+    outroStart: number;
+    skipSource: string;
+    skipEnabled: boolean;
+    positionS: number;
+    durationS: number;
+    danmakuBound: boolean;
+    episodeId: string;
+  };
+  enhPendingItem: {
+    videoId: string;
+    videoTitle: string;
+    fileName: string;
+    matchStatus: string;
+    matchScore: number;
+    tmdbId: number;
+    mediaType: string;
+    titleCn: string;
+    year: number;
+  };
+  enhProgress: {
+    videoId: string;
+    positionS: number;
+    durationS: number;
+    updatedAt: number;
+  };
+  enhProgressRequest: {
+    positionS?: number;
+    durationS?: number;
+  };
+  enhScrapeRequest: {
+    scope?: string;
+    videoId?: string;
+    limit?: number;
+  };
+  enhScrapeResponse: {
+    results: Schemas["enhScrapeResult"][];
+    total: number;
+    matched: number;
+    pending: number;
+    failed: number;
+  };
+  enhScrapeResult: {
+    videoId: string;
+    status: string;
+    title: string;
+    tmdbId: number;
+    score: number;
+    error?: string;
+  };
+  enhSettings: {
+    /** Masked placeholder when configured; write-only. */
+    tmdbApiKey: string;
+    tmdbApiKeySet: boolean;
+    tmdbLanguage: string;
+    tmdbImageBase: string;
+    tmdbQpsLimit: number;
+    scrapeMinScore: number;
+    logvarBaseUrl: string;
+    /** Masked placeholder when configured; write-only. */
+    logvarToken: string;
+    logvarTokenSet: boolean;
+    logvarTimeout: number;
+    danmakuMaxItems: number;
+    danmakuCacheTtl: number;
+    danmakuDefaultOn: boolean;
+    danmakuOpacity: number;
+  };
+  enhSettingsUpdate: {
+    /** Masked placeholder when configured; write-only. */
+    tmdbApiKey?: string;
+    tmdbLanguage?: string;
+    tmdbImageBase?: string;
+    tmdbQpsLimit?: number;
+    scrapeMinScore?: number;
+    logvarBaseUrl?: string;
+    /** Masked placeholder when configured; write-only. */
+    logvarToken?: string;
+    logvarTimeout?: number;
+    danmakuMaxItems?: number;
+    danmakuCacheTtl?: number;
+    danmakuDefaultOn?: boolean;
+    danmakuOpacity?: number;
+  };
+  enhSkip: {
+    videoId: string;
+    introEnd: number;
+    outroStart: number;
+    source: string;
+    enabled: boolean;
+    updatedAt: number;
+  };
+  enhSkipRequest: {
+    introEnd?: number;
+    outroStart?: number;
+    applySeason?: boolean;
+  };
+  enhStatus: {
+    enabled: boolean;
+    autoScrapeOnScan: boolean;
+    workerConcurrency: number;
+  };
+  enhTvDetail: {
+    tmdbId: number;
+    title: string;
+    year: number;
+    overview: string;
+    posterUrl: string;
+    backdropUrl: string;
+    voteAverage: number;
+    episodes: Schemas["enhTvEpisode"][];
+  };
+  enhTvEpisode: {
+    videoId: string;
+    season: number;
+    episode: number;
+    title: string;
+    videoTitle: string;
+    fileName: string;
+    overview: string;
+    matchStatus: string;
+    voteAverage: number;
+  };
+  enhWallItem: {
+    videoId: string;
+    title: string;
+    originalTitle: string;
+    year: number;
+    mediaType: string;
+    tmdbId: number;
+    overview: string;
+    posterUrl: string;
+    backdropUrl: string;
+    thumbUrl: string;
+    voteAverage: number;
+    season: number;
+    episode: number;
+    matchStatus: string;
+    matchScore: number;
+    locked: boolean;
+    fileName: string;
+    publishedAt: number;
+    episodeCount: number;
+  };
+  enhWallResponse: {
+    items: Schemas["enhWallItem"][];
+    total: number;
+    page: number;
+    size: number;
+  };
   /** Common error fields. Some task and snapshot failures include their operation-specific state instead. Inspect HTTP status before interpreting the payload. */
   Error: {
     code?: string;

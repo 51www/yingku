@@ -4,6 +4,7 @@ import { createAdminClient } from "./admin.js";
 import { createVideoClient } from "./videos.js";
 import { createPlaybackClient } from "./playback.js";
 import { createFrontendClient } from "./frontend.js";
+import { createEnhClient } from "./enh.js";
 import type { Schema } from "./contract.js";
 
 export { APIResponseError, UnauthorizedError, isAPIErrorStatus, hasAPIErrorCode } from "./http.js";
@@ -13,6 +14,7 @@ export type { Schema, Schemas } from "./contract.js";
 export * from "./auth.js";
 export * from "./playback.js";
 export * from "./frontend.js";
+export * from "./enh.js";
 export * from "./admin.js";
 export {
   VideoFeedExpiredError, VideoShareUnavailableError, ShortsFeedExpiredError,
@@ -36,6 +38,7 @@ export function createClient(options: ClientOptions = {}) {
     admin: createAdminClient(http),
     playback: createPlaybackClient(http),
     frontend: createFrontendClient(http),
+    enh: createEnhClient(http),
     settings: {
       theme: () => http.request<{ theme: "dark" | "light" }>("/api/settings/theme"),
       preview: () => http.request<{ previewEnabled: boolean }>("/api/settings/preview"),

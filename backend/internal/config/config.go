@@ -40,6 +40,7 @@ type Config struct {
 	Scanner      Scanner      `yaml:"scanner"`
 	Preview      Preview      `yaml:"preview"`
 	Search       Search       `yaml:"search"`
+	Enhance      Enhance      `yaml:"enhance"`
 	Generation   Generation   `yaml:"generation"`
 	Proxy        Proxy        `yaml:"proxy"`
 	Nightly      Nightly      `yaml:"nightly"`
@@ -232,6 +233,17 @@ type Search struct {
 	// relevance order. Defaults to false so searches match title, author and
 	// file name only unless opted in.
 	MatchDirectory bool `yaml:"match_directory"`
+}
+
+// Enhance holds startup/deployment settings for the library enhancement layer.
+// Runtime-tunable values (TMDB/LogVar/danmaku parameters) live in the enh_config table.
+type Enhance struct {
+	// Enabled is the master switch. When false, the original library behavior is kept.
+	Enabled bool `yaml:"enabled"`
+	// AutoScrapeOnScan queues enhancement scraping after a drive scan completes.
+	AutoScrapeOnScan bool `yaml:"auto_scrape_on_scan"`
+	// WorkerConcurrency bounds background enhancement jobs (currently scrape workers).
+	WorkerConcurrency int `yaml:"worker_concurrency"`
 }
 
 type Proxy struct {
@@ -462,6 +474,12 @@ func (c *Config) applyDefaults() error {
 			return fmt.Errorf("nightly.timezone: %w", err)
 		}
 		c.Nightly.Timezone = timezone
+	}
+	if c.Enhance.WorkerConcurrency <= 0 {
+		c.Enhance.WorkerConcurrency = 1
+	}
+	if c.Enhance.WorkerConcurrency > 8 {
+		return fmt.Errorf("enhance.worker_concurrency must be between 1 and 8")
 	}
 	if c.RemoteUpload.DiskReserveBytes <= 0 {
 		c.RemoteUpload.DiskReserveBytes = 1 << 30

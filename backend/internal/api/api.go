@@ -92,6 +92,12 @@ type Server struct {
 	// SearchMatchDirectory reads the global switch controlling whether keyword
 	// search also matches video directory paths. Nil defaults to false.
 	SearchMatchDirectory func() bool
+	// EnhanceEnabled reports the startup master switch for the enhancement layer.
+	EnhanceEnabled func() bool
+	// EnhanceAutoScrapeOnScan reports whether scans queue enhancement scraping.
+	EnhanceAutoScrapeOnScan func() bool
+	// EnhanceWorkerConcurrency reports the configured enhancement worker limit.
+	EnhanceWorkerConcurrency func() int
 
 	subtitleCacheMu  sync.Mutex
 	subtitleCache    map[string]subtitleCacheEntry
@@ -320,6 +326,18 @@ func (s *Server) RegisterRoutes(r chi.Router, a *auth.Authenticator) {
 		r.Get("/api/shorts/seen/stats", s.handleShortsSeenStats)
 		r.Post("/api/shorts/seen/reset", s.handleShortsSeenReset)
 
+		// ENH: enhancement status for the forked frontend. When disabled the UI keeps original behavior.
+		r.With(applog.QuietRequestLog).Get("/api/enh/status", s.handleEnhStatus)
+		r.With(applog.QuietRequestLog).Get("/api/enh/wall", s.handleEnhWall)
+		r.With(applog.QuietRequestLog).Get("/api/enh/media/{videoId}", s.handleEnhMediaDetail)
+		r.With(applog.QuietRequestLog).Get("/api/enh/tv/{tmdbId}", s.handleEnhTvDetail)
+		r.Put("/api/enh/skip/{videoId}", s.handleEnhPutSkip)
+		r.Put("/api/enh/progress/{videoId}", s.handleEnhPutProgress)
+		r.With(applog.QuietRequestLog).Get("/api/enh/danmaku/search", s.handleEnhDanmakuSearch)
+		r.Post("/api/enh/danmaku/{videoId}/bind", s.handleEnhDanmakuBind)
+		r.Delete("/api/enh/danmaku/{videoId}/bind", s.handleEnhDanmakuUnbind)
+		r.With(applog.QuietRequestLog).Get("/api/enh/danmaku/{videoId}", s.handleEnhDanmakuGet)
+
 		// 代理路由同样需要鉴权，防止绕过
 		r.Get("/p/stream/{driveID}/*", s.handleStream)
 		r.Get("/p/playback/{id}/{sourceID}", s.handleVideoPlaybackFile)
@@ -343,6 +361,15 @@ func (s *Server) RegisterAdminRoutes(r chi.Router) {
 	r.Post("/upload/remote", s.handleCreateRemoteUpload)
 	r.With(applog.QuietRequestLog).Get("/upload/remote", s.handleListRemoteUploads)
 	r.Post("/upload/remote/{jobId}/cancel", s.handleCancelRemoteUpload)
+	// ENH: runtime-tunable enhancement settings (admin only; secrets are write-only).
+	r.With(applog.QuietRequestLog).Get("/enh/settings", s.handleEnhGetSettings)
+	r.Put("/enh/settings", s.handleEnhPutSettings)
+	r.With(applog.QuietRequestLog).Get("/enh/pending", s.handleEnhPending)
+	r.With(applog.QuietRequestLog).Get("/enh/tmdb/search", s.handleEnhTMDBFrontSearch)
+	r.Post("/enh/scrape/batch", s.handleEnhScrapeBatch)
+	r.Put("/enh/media/{videoId}/bind", s.handleEnhBindMedia)
+	r.Delete("/enh/media/{videoId}/bind", s.handleEnhUnbindMedia)
+	r.Post("/enh/cache/clean", s.handleEnhCacheClean)
 }
 
 // handleGetTheme 返回当前生效的主题。无需登录。响应永远是

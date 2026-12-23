@@ -1,0 +1,312 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/nianzhibai/91/backend/internal/catalog"
+	"github.com/nianzhibai/91/backend/internal/enh"
+)
+
+type enhPendingItemDTO struct {
+	VideoID     string  `json:"videoId"`
+	VideoTitle  string  `json:"videoTitle"`
+	FileName    string  `json:"fileName"`
+	MatchStatus string  `json:"matchStatus"`
+	MatchScore  float64 `json:"matchScore"`
+	TMDBID      int     `json:"tmdbId"`
+	MediaType   string  `json:"mediaType"`
+	TitleCN     string  `json:"titleCn"`
+	Year        int     `json:"year"`
+}
+
+type enhCandidateDTO struct {
+	TMDBID        int     `json:"tmdbId"`
+	MediaType     string  `json:"mediaType"`
+	Title         string  `json:"title"`
+	OriginalTitle string  `json:"originalTitle"`
+	Year          int     `json:"year"`
+	Overview      string  `json:"overview"`
+	PosterURL     string  `json:"posterUrl"`
+	BackdropURL   string  `json:"backdropUrl"`
+	VoteAverage   float64 `json:"voteAverage"`
+	Popularity    float64 `json:"popularity"`
+}
+
+type enhScrapeRequest struct {
+	Scope   string `json:"scope"`
+	VideoID string `json:"videoId"`
+	Limit   int    `json:"limit"`
+}
+
+type enhScrapeResultDTO struct {
+	VideoID string  `json:"videoId"`
+	Status  string  `json:"status"`
+	Title   string  `json:"title"`
+	TMDBID  int     `json:"tmdbId"`
+	Score   float64 `json:"score"`
+	Error   string  `json:"error,omitempty"`
+}
+
+type enhScrapeResponse struct {
+	Results []enhScrapeResultDTO `json:"results"`
+	Total   int                  `json:"total"`
+	Matched int                  `json:"matched"`
+	Pending int                  `json:"pending"`
+	Failed  int                  `json:"failed"`
+}
+
+type enhBindRequest struct {
+	TMDBID    int    `json:"tmdbId"`
+	MediaType string `json:"mediaType"`
+	Season    int    `json:"season"`
+	Episode   int    `json:"episode"`
+}
+
+type enhBindResultDTO struct {
+	OK          bool   `json:"ok"`
+	VideoID     string `json:"videoId"`
+	TMDBID      int    `json:"tmdbId"`
+	MediaType   string `json:"mediaType"`
+	MatchStatus string `json:"matchStatus"`
+}
+
+func (s *Server) enhTMDBClient(r *http.Request) (*enh.TMDBClient, enh.Values, error) {
+	values, err := s.currentEnhValues(r)
+	if err != nil {
+		return nil, enh.Values{}, err
+	}
+	if strings.TrimSpace(values.TMDBAPIKey) == "" {
+		return nil, values, errors.New("tmdbApiKey is not configured")
+	}
+	return enh.NewTMDBClient(values.TMDBAPIKey, "", values.TMDBLanguage, values.TMDBQPSLimit), values, nil
+}
+
+func (s *Server) handleEnhPending(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if s == nil || s.Catalog == nil {
+		writeErr(w, r, http.StatusServiceUnavailable, errors.New("enhancement settings are unavailable"))
+		return
+	}
+	limit := 100
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	items, err := s.Catalog.ListEnhPending(r.Context(), limit)
+	if err != nil {
+		writeServiceUnavailable(w, r, "list enhancement pending items", err)
+		return
+	}
+	out := make([]enhPendingItemDTO, 0, len(items))
+	for _, item := range items {
+		out = append(out, enhPendingItemDTO{
+			VideoID: item.VideoID, VideoTitle: item.VideoTitle, FileName: item.FileName,
+			MatchStatus: item.MatchStatus, MatchScore: item.MatchScore, TMDBID: item.TMDBID,
+			MediaType: item.MediaType, TitleCN: item.TitleCN, Year: item.Year,
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleEnhTMDBFrontSearch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	client, values, err := s.enhTMDBClient(r)
+	if err != nil {
+		if strings.Contains(err.Error(), "not configured") {
+			writeErr(w, r, http.StatusBadRequest, err)
+		} else {
+			writeServiceUnavailable(w, r, "prepare tmdb client", err)
+		}
+		return
+	}
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		writeErr(w, r, http.StatusBadRequest, errors.New("q is required"))
+		return
+	}
+	year := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("year")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			year = n
+		}
+	}
+	kind := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("type")))
+	var candidates []enh.TMDBCandidate
+	if kind == "" || kind == "both" {
+		kind = "both"
+	}
+	if kind == "both" || kind == "movie" {
+		items, err := client.SearchMovie(r.Context(), query, year)
+		if err != nil {
+			writeServiceUnavailable(w, r, "search tmdb movies", err)
+			return
+		}
+		candidates = append(candidates, items...)
+	}
+	if kind == "both" || kind == "tv" {
+		items, err := client.SearchTV(r.Context(), query, year)
+		if err != nil {
+			writeServiceUnavailable(w, r, "search tmdb tv", err)
+			return
+		}
+		candidates = append(candidates, items...)
+	}
+	out := make([]enhCandidateDTO, 0, len(candidates))
+	for _, c := range candidates {
+		out = append(out, enhCandidateDTO{
+			TMDBID: c.TMDBID, MediaType: c.MediaType, Title: c.Title, OriginalTitle: c.OriginalTitle,
+			Year: c.Year, Overview: c.Overview,
+			PosterURL:   enh.TMDBImageURL(values.TMDBImageBase, "w500", c.PosterPath),
+			BackdropURL: enh.TMDBImageURL(values.TMDBImageBase, "w1280", c.BackdropPath),
+			VoteAverage: c.VoteAverage, Popularity: c.Popularity,
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleEnhScrapeBatch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if s.EnhanceEnabled != nil && !s.EnhanceEnabled() {
+		writeErr(w, r, http.StatusConflict, errors.New("enhancement is disabled"))
+		return
+	}
+	client, values, err := s.enhTMDBClient(r)
+	if err != nil {
+		if strings.Contains(err.Error(), "not configured") {
+			writeErr(w, r, http.StatusBadRequest, err)
+		} else {
+			writeServiceUnavailable(w, r, "prepare tmdb client", err)
+		}
+		return
+	}
+	var req enhScrapeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	scope := strings.ToLower(strings.TrimSpace(req.Scope))
+	if scope == "" {
+		scope = "pending"
+	}
+	if scope != "all" && scope != "pending" && scope != "video" {
+		writeErr(w, r, http.StatusBadRequest, errors.New("scope must be all, pending or video"))
+		return
+	}
+	limit := req.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		writeErr(w, r, http.StatusBadRequest, errors.New("limit must be between 1 and 200"))
+		return
+	}
+	sources, err := s.Catalog.EnhScrapeSources(r.Context(), scope, strings.TrimSpace(req.VideoID), limit)
+	if err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	concurrency := 1
+	if s.EnhanceWorkerConcurrency != nil {
+		if n := s.EnhanceWorkerConcurrency(); n > 0 {
+			concurrency = n
+		}
+	}
+	scraper := &enh.Scraper{Catalog: s.Catalog, TMDB: client, MinScore: values.ScrapeMinScore, Concurrency: concurrency}
+	results := scraper.ScrapeBatch(r.Context(), sources)
+	resp := enhScrapeResponse{Results: make([]enhScrapeResultDTO, 0, len(results)), Total: len(results)}
+	for _, item := range results {
+		resp.Results = append(resp.Results, enhScrapeResultDTO{VideoID: item.VideoID, Status: item.Status, Title: item.Title, TMDBID: item.TMDBID, Score: item.Score, Error: item.Error})
+		switch item.Status {
+		case "auto":
+			resp.Matched++
+		case "pending":
+			resp.Pending++
+		default:
+			resp.Failed++
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleEnhBindMedia(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	videoID := strings.TrimSpace(chi.URLParam(r, "videoId"))
+	if videoID == "" {
+		writeErr(w, r, http.StatusBadRequest, errors.New("videoId is required"))
+		return
+	}
+	client, _, err := s.enhTMDBClient(r)
+	if err != nil {
+		if strings.Contains(err.Error(), "not configured") {
+			writeErr(w, r, http.StatusBadRequest, err)
+		} else {
+			writeServiceUnavailable(w, r, "prepare tmdb client", err)
+		}
+		return
+	}
+	var req enhBindRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	if req.TMDBID <= 0 || (req.MediaType != "movie" && req.MediaType != "tv") {
+		writeErr(w, r, http.StatusBadRequest, errors.New("tmdbId and mediaType (movie|tv) are required"))
+		return
+	}
+	var details enh.TMDBDetails
+	if req.MediaType == "tv" {
+		details, err = client.TVDetails(r.Context(), req.TMDBID)
+	} else {
+		details, err = client.MovieDetails(r.Context(), req.TMDBID)
+	}
+	if err != nil {
+		writeServiceUnavailable(w, r, "load tmdb details", err)
+		return
+	}
+	sources, _ := s.Catalog.EnhScrapeSources(r.Context(), "video", videoID, 1)
+	var src catalog.EnhVideoSource
+	if len(sources) > 0 {
+		src = sources[0]
+	} else {
+		src = catalog.EnhVideoSource{VideoID: videoID}
+	}
+	genresJSON := "[]"
+	if data, err := json.Marshal(details.Genres); err == nil {
+		genresJSON = string(data)
+	}
+	meta := &catalog.EnhMediaMeta{
+		VideoID: videoID, FilePath: src.FileName, StorageID: src.DriveID,
+		MediaType: req.MediaType, TMDBID: req.TMDBID, TitleCN: details.Title,
+		TitleOriginal: details.OriginalTitle, Year: details.Year, Overview: details.Overview,
+		PosterPath: details.PosterPath, BackdropPath: details.BackdropPath,
+		VoteAverage: details.VoteAverage, RuntimeMin: details.RuntimeMin,
+		GenresJSON: genresJSON, Season: req.Season, Episode: req.Episode,
+		MatchStatus: "manual", MatchScore: 1, Locked: true,
+	}
+	if err := s.Catalog.UpsertEnhMediaMeta(r.Context(), meta); err != nil {
+		writeServiceUnavailable(w, r, "save manual match", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, enhBindResultDTO{OK: true, VideoID: videoID, TMDBID: req.TMDBID, MediaType: req.MediaType, MatchStatus: "manual"})
+}
+
+func (s *Server) handleEnhUnbindMedia(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	videoID := strings.TrimSpace(chi.URLParam(r, "videoId"))
+	if videoID == "" {
+		writeErr(w, r, http.StatusBadRequest, errors.New("videoId is required"))
+		return
+	}
+	if err := s.Catalog.DeleteEnhMediaMeta(r.Context(), videoID); err != nil {
+		writeServiceUnavailable(w, r, "delete manual match", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}

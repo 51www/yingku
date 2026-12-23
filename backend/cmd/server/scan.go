@@ -229,6 +229,7 @@ func (a *App) runScanWithTaskContext(ctx context.Context, driveID string) (repor
 		}
 	}
 	a.wakeDriveGeneration(driveID)
+	a.queueEnhanceScrapeAfterScan(driveID)
 	return report
 }
 

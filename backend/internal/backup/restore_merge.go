@@ -484,6 +484,27 @@ func mergeUserVideoReactions(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
+func mergeEnhPlayProgress(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO main.enh_play_progress (
+			user_id, video_id, position_s, duration_s, updated_at
+		)
+		SELECT target_user.id, source.video_id, source.position_s, source.duration_s, source.updated_at
+		  FROM backup_source.enh_play_progress AS source
+		  JOIN backup_source.users AS source_user ON source_user.id = source.user_id
+		  JOIN main.users AS target_user ON target_user.username = source_user.username COLLATE NOCASE
+		  JOIN restore_imported_videos AS imported ON imported.id = source.video_id
+		 WHERE 1 = 1
+		ON CONFLICT(user_id, video_id) DO UPDATE SET
+			position_s = excluded.position_s,
+			duration_s = excluded.duration_s,
+			updated_at = MAX(main.enh_play_progress.updated_at, excluded.updated_at)`)
+	if err != nil {
+		return fmt.Errorf("backup: merge enhancement play progress: %w", err)
+	}
+	return nil
+}
+
 func mergeUserVideoSeen(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO main.user_video_seen (

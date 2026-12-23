@@ -321,9 +321,12 @@ func main() {
 			_, err := app.deleteVideo(reqCtx, videoID, catalog.VideoDeletionOptions{})
 			return err
 		},
-		GetTheme:             func() string { return app.Theme() },
-		PreviewEnabled:       app.previewEnabled,
-		SearchMatchDirectory: app.searchMatchDirectory,
+		GetTheme:                 func() string { return app.Theme() },
+		PreviewEnabled:           app.previewEnabled,
+		SearchMatchDirectory:     app.searchMatchDirectory,
+		EnhanceEnabled:           func() bool { return cfg.Enhance.Enabled },
+		EnhanceAutoScrapeOnScan:  func() bool { return cfg.Enhance.AutoScrapeOnScan },
+		EnhanceWorkerConcurrency: func() int { return cfg.Enhance.WorkerConcurrency },
 	}
 	app.onTagsChanged = apiServer.InvalidateTagCache
 

@@ -48,3 +48,8 @@ ReadMeImage/*.png
 
 # Legacy Telegram deployment credentials
 .env.telegram
+
+# 本地工作区：前端 fork 独立仓库与便携工具链
+/web/
+/.tools/
+docs/账号密码示例.md

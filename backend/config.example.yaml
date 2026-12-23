@@ -141,3 +141,16 @@ ytdlp:
   use_source_thumbnail: true
   # 浏览器 TLS 指纹伪装目标（如 chrome）；留空关闭，需 yt-dlp 具备 curl_cffi 支持
   impersonate: ""
+
+# 影库增强：重启生效（运行期可调项在设置页，保存到数据库）
+enhance:
+  # 增强总开关；关闭后前台不显示增强入口，行为与原版一致
+  enabled: false
+  # 扫盘完成后自动入队刮削新入库的视频
+  auto_scrape_on_scan: false
+  # 后台增强任务并发数（1-8）
+  worker_concurrency: 1
+  # 媒体库范围：限定参与增强的网盘 ID；留空表示全部
+  media_drive_ids: []
+  # 媒体库范围：限定参与增强的目录前缀（扫描根之下的路径）；留空表示全部
+  media_dirs: []
