@@ -301,6 +301,7 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await enh.tv(90228);
   await enh.series("v1");
   await enh.folders({ drive: "d1", path: "电视剧" });
+  await enh.searchSubtitles("v1", "地球脉动");
   await enh.searchDanmaku("Dune");
   await enh.bindDanmaku("v1", { episodeId: "ep-1", animeTitle: "Dune" });
   await enh.unbindDanmaku("v1");

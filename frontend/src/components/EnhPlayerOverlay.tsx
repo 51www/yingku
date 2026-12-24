@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchEnhMedia, putEnhProgress, putEnhSkip, type EnhMediaDetail } from "@/lib/enhApi";
+import { fetchEnhMedia, putEnhProgress, putEnhSkip, saveEnhProgressBeacon, type EnhMediaDetail } from "@/lib/enhApi";
 
 type ArtLike = { video: HTMLVideoElement };
 
@@ -16,6 +16,8 @@ export function EnhPlayerOverlay({ videoId, art }: { videoId?: string; art: ArtL
   const skippedRef = useRef(false);
   const lastSavedRef = useRef(0);
   const restoredRef = useRef(false);
+  const detailRef = useRef<EnhMediaDetail | null>(null);
+  const detailLoadedRef = useRef(false);
   const introRef = useRef(0);
   const outroRef = useRef(0);
   const enabledRef = useRef(true);
@@ -38,37 +40,57 @@ export function EnhPlayerOverlay({ videoId, art }: { videoId?: string; art: ArtL
   useEffect(() => {
     if (!videoId) return;
     let active = true;
+    detailLoadedRef.current = false;
+    detailRef.current = null;
     fetchEnhMedia(videoId)
       .then((data) => {
         if (!active) return;
+        detailRef.current = data;
         setDetail(data);
         setIntroEnd(data.introEnd || 0);
         setOutroStart(data.outroStart || 0);
         setEnabled(data.skipEnabled !== false);
       })
-      .catch(() => { if (active) setDetail(null); });
+      .catch(() => { if (active) { detailRef.current = null; setDetail(null); } })
+      .finally(() => { if (active) detailLoadedRef.current = true; });
     return () => { active = false; };
   }, [videoId]);
 
   useEffect(() => {
     if (!videoId || !art?.video) return;
     const video = art.video;
+    restoredRef.current = false;
+    lastSavedRef.current = 0;
+    skippedRef.current = false;
+
+    const save = (keepalive = false) => {
+      const positionS = video.currentTime;
+      if (!Number.isFinite(positionS) || positionS <= 0) return;
+      const durationS = Number.isFinite(video.duration) ? video.duration : 0;
+      if (keepalive) {
+        saveEnhProgressBeacon(videoId, positionS, durationS);
+        return;
+      }
+      lastSavedRef.current = positionS;
+      void putEnhProgress(videoId, { positionS, durationS }).catch(() => undefined);
+    };
 
     const tryRestore = () => {
-      if (restoredRef.current) return;
+      if (restoredRef.current || !detailLoadedRef.current) return;
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      restoredRef.current = true;
       const pos = detailRef.current?.positionS ?? 0;
-      if (pos > 5 && Number.isFinite(video.duration) && pos < video.duration - 10) {
-        restoredRef.current = true;
-        video.currentTime = pos;
-        setNotice(`已从 ${Math.floor(pos / 60)}:${String(Math.floor(pos % 60)).padStart(2, "0")} 续播`);
+      if (pos > 5 && pos < video.duration - 10) {
+        try { video.currentTime = pos; } catch { /* ignore */ }
+        setNotice("已从 " + formatClock(pos) + " 续播");
         window.setTimeout(() => setNotice(""), 2600);
       }
     };
-    const detailRef = { current: detail };
 
     const onTime = () => {
       const t = video.currentTime;
       const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      tryRestore();
       const ie = introRef.current;
       const oe = outroRef.current;
       if (enabledRef.current && ie > 0 && !skippedRef.current && t < ie) {
@@ -92,20 +114,32 @@ export function EnhPlayerOverlay({ videoId, art }: { videoId?: string; art: ArtL
       }
     };
     const onLoaded = () => tryRestore();
-    const onPause = () => {
-      if (video.currentTime > 0) {
-        void putEnhProgress(videoId, { positionS: video.currentTime, durationS: Number.isFinite(video.duration) ? video.duration : 0 }).catch(() => undefined);
-      }
-    };
+    const onPause = () => { if (video.currentTime > 0) save(); };
+    const onSeeked = () => save();
+    const onPageHide = () => save(true);
+    const onVisibility = () => { if (document.visibilityState === "hidden") save(true); };
+    const poll = window.setInterval(tryRestore, 200);
     video.addEventListener("timeupdate", onTime);
     video.addEventListener("loadedmetadata", onLoaded);
+    video.addEventListener("durationchange", onLoaded);
+    video.addEventListener("canplay", onLoaded);
     video.addEventListener("pause", onPause);
+    video.addEventListener("seeked", onSeeked);
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      window.clearInterval(poll);
+      save(true);
       video.removeEventListener("timeupdate", onTime);
       video.removeEventListener("loadedmetadata", onLoaded);
+      video.removeEventListener("durationchange", onLoaded);
+      video.removeEventListener("canplay", onLoaded);
       video.removeEventListener("pause", onPause);
+      video.removeEventListener("seeked", onSeeked);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [videoId, art, detail]);
+  }, [videoId, art]);
 
   if (!videoId) return null;
   const video = art?.video;

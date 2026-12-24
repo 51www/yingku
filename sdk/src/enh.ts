@@ -28,6 +28,7 @@ export type EnhSkipRequest = Schema<"enhSkipRequest">;
 export type EnhProgress = Schema<"enhProgress">;
 export type EnhProgressRequest = Schema<"enhProgressRequest">;
 export type EnhDanmakuItem = Schema<"enhDanmakuItem">;
+export type EnhSubtitleItem = Schema<"SubtitleDTO">;
 export type EnhDanmakuResponse = Schema<"enhDanmakuResponse">;
 export type EnhDanmakuSearchItem = Schema<"enhDanmakuSearchItem">;
 export type EnhDanmakuBindRequest = Schema<"enhDanmakuBindRequest">;
@@ -73,6 +74,8 @@ export function createEnhClient(http: Transport) {
       const suffix = query.toString() ? "?" + query.toString() : "";
       return http.request<EnhFolderResponse>("/api/enh/folders" + suffix);
     },
+    searchSubtitles: (videoId: string, q: string) =>
+      http.request<EnhSubtitleItem[]>("/api/enh/subtitles/" + encodeURIComponent(videoId) + "/search?q=" + encodeURIComponent(q)),
     searchDanmaku: (q: string) => http.request<EnhDanmakuSearchItem[]>("/api/enh/danmaku/search?q=" + encodeURIComponent(q)),
     bindDanmaku: (videoId: string, body: EnhDanmakuBindRequest) =>
       http.request<EnhDanmakuBind>("/api/enh/danmaku/" + encodeURIComponent(videoId) + "/bind", { method: "POST", body: JSON.stringify(body) }),

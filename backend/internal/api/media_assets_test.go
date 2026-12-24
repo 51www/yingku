@@ -458,3 +458,52 @@ func TestNormalizeSubtitleUTF8(t *testing.T) {
 		t.Fatalf("converted size err = %v, want errSubtitleTooLarge", err)
 	}
 }
+
+func TestEnhSubtitleManualSearchAndAliases(t *testing.T) {
+	cat := openTestCatalog(t)
+	seedVideo(t, cat, &catalog.Video{
+		ID: "show-1", DriveID: "d", FileID: "f1", FileName: "走向共和 S01E02.mp4",
+		DirPath: "国产剧/走向共和 (2003)/Season 01", DurationSeconds: 100, ContentHash: "hash-1",
+	})
+
+	aliases := enhSubtitleLookupAliases(&catalog.Video{
+		FileName: "走向共和 S01E02.mp4", Title: "走向共和", DirPath: "国产剧/走向共和 (2003)/Season 01",
+	})
+	wantAliases := []string{"走向共和", "走向共和 第1季 第2集", "走向共和 第2集", "走向共和 S01E02"}
+	if len(aliases) != len(wantAliases) {
+		t.Fatalf("aliases = %v", aliases)
+	}
+	for i := range wantAliases {
+		if aliases[i] != wantAliases[i] {
+			t.Fatalf("aliases = %v, want %v", aliases, wantAliases)
+		}
+	}
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("1\n00:00:00,000 --> 00:00:01,000\n中文字幕\n"))
+	}))
+	defer upstream.Close()
+	fake := &apiFakeSubtitleClient{subtitles: []subtitles.Subtitle{
+		{Name: "中文字幕", Ext: "srt", Language: "zh-CN", URL: upstream.URL + "/m.srt", SourceLabel: "online"},
+	}}
+	srv := &Server{Catalog: cat, SubtitleClient: fake, EnhanceEnabled: func() bool { return true }}
+	router := chi.NewRouter()
+	router.Get("/api/enh/subtitles/{videoId}/search", srv.handleEnhSubtitleSearch)
+	router.Get("/p/subtitle/{id}/manual/{index}", srv.handleManualSubtitleFile)
+
+	rr := doReq(router, http.MethodGet, "/api/enh/subtitles/show-1/search?q=%E8%B5%B0%E5%90%91%E5%85%B1%E5%92%8C+%E7%AC%AC2%E9%9B%86", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("search = %d %s", rr.Code, rr.Body.String())
+	}
+	if fake.subtitleReq.FileName != "" || !reflect.DeepEqual(fake.subtitleReq.LookupNames, []string{"走向共和 第2集"}) {
+		t.Fatalf("manual search request = %+v", fake.subtitleReq)
+	}
+	got := mustDecode[[]SubtitleDTO](t, rr)
+	if len(got) != 1 || got[0].URL != "/p/subtitle/show-1/manual/0" || got[0].Type != "srt" {
+		t.Fatalf("manual subtitles = %+v", got)
+	}
+	rr = doReq(router, http.MethodGet, "/p/subtitle/show-1/manual/0", "")
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "中文字幕") {
+		t.Fatalf("manual file = %d %s", rr.Code, rr.Body.String())
+	}
+}

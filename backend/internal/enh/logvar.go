@@ -321,11 +321,16 @@ func parseEpisodesFromAnimeMaps(list []map[string]any) []EpisodeCandidate {
 }
 
 // SearchEpisodes calls the dandanplay-compatible LogVar episodes endpoint and
-// flattens nested episodes so they can be shown in the manual bind panel.
+// flattens nested episodes so they can be shown in the manual bind panel. If
+// the episode endpoint has no result for the name, it falls back to searching
+// anime by name and listing their episodes.
 func (c *LogVarClient) SearchEpisodes(ctx context.Context, query string) ([]EpisodeCandidate, error) {
 	keyword := CleanAnimeTitle(query)
 	if keyword == "" {
 		keyword = strings.TrimSpace(query)
+	}
+	if keyword == "" {
+		return []EpisodeCandidate{}, nil
 	}
 	params := url.Values{}
 	params.Set("anime", keyword)
@@ -337,7 +342,39 @@ func (c *LogVarClient) SearchEpisodes(ctx context.Context, query string) ([]Epis
 	if err != nil {
 		return nil, fmt.Errorf("logvar: decode episodes: %w", err)
 	}
-	return parseEpisodesFromAnimeMaps(extractMapList(root)), nil
+	candidates := parseEpisodesFromAnimeMaps(extractMapList(root))
+	if len(candidates) > 0 {
+		return candidates, nil
+	}
+	animes, err := c.SearchAnime(ctx, keyword)
+	if err != nil {
+		return []EpisodeCandidate{}, nil
+	}
+	out := make([]EpisodeCandidate, 0, 20)
+	seen := map[string]bool{}
+	for i, anime := range animes {
+		if i >= 3 || len(out) >= 80 {
+			break
+		}
+		episodes, err := c.episodesForAnime(ctx, anime)
+		if err != nil {
+			continue
+		}
+		for _, ep := range episodes {
+			if ep.EpisodeID == "" || seen[ep.EpisodeID] {
+				continue
+			}
+			seen[ep.EpisodeID] = true
+			if strings.TrimSpace(ep.AnimeTitle) == "" {
+				ep.AnimeTitle = anime.AnimeTitle
+			}
+			if strings.TrimSpace(ep.AnimeID) == "" {
+				ep.AnimeID = anime.AnimeID
+			}
+			out = append(out, ep)
+		}
+	}
+	return out, nil
 }
 
 var reEpisodeNumber = regexp.MustCompile("第\\s*0*(\\d+)\\s*[集话話]")
@@ -362,7 +399,26 @@ func ExtractEpisodeNumber(value string) int {
 	return 0
 }
 
-func scoreAnimeCandidate(a AnimeCandidate, key string, wanted int) int {
+var reAnimeSeasonCN = regexp.MustCompile("第\\s*([0-9一二三四五六七八九十两]+)\\s*季")
+var reAnimeSeasonEN = regexp.MustCompile("(?i)(?:season\\s*(\\d{1,2})|\\bs(\\d{1,2})\\b)")
+
+func animeSeasonIn(title string) int {
+	if m := reAnimeSeasonCN.FindStringSubmatch(title); m != nil {
+		return parseSeasonNumber(m[1])
+	}
+	if m := reAnimeSeasonEN.FindStringSubmatch(title); m != nil {
+		raw := m[1]
+		if raw == "" {
+			raw = m[2]
+		}
+		if n, err := strconv.Atoi(raw); err == nil {
+			return n
+		}
+	}
+	return 0
+}
+
+func scoreAnimeCandidate(a AnimeCandidate, key string, wanted, season int) int {
 	name := CleanAnimeTitle(a.AnimeTitle)
 	score := 0
 	if name == key {
@@ -378,6 +434,15 @@ func scoreAnimeCandidate(a AnimeCandidate, key string, wanted int) int {
 			score += 20
 		} else {
 			score -= 30
+		}
+	}
+	if season > 0 {
+		if got := animeSeasonIn(a.AnimeTitle); got > 0 {
+			if got == season {
+				score += 30
+			} else {
+				score -= 30
+			}
 		}
 	}
 	return score
@@ -397,23 +462,47 @@ type ResolvedDanmaku struct {
 // ResolveByTitle searches LogVar by cleaned title and episode number, then
 // loads and normalizes comments for the matched episode.
 func (c *LogVarClient) ResolveByTitle(ctx context.Context, title string, season int, episode int) (*ResolvedDanmaku, error) {
-	keyword := CleanAnimeTitle(title)
-	if keyword == "" {
+	base := CleanAnimeTitle(title)
+	if base == "" {
 		return nil, fmt.Errorf("logvar: empty title")
 	}
-	if season > 0 && !strings.Contains(keyword, "季") {
-		keyword = keyword + " 第" + ChineseNumeral(season) + "季"
+	keywords := make([]string, 0, 2)
+	if season > 0 && !strings.Contains(base, "季") {
+		keywords = append(keywords, base+" 第"+ChineseNumeral(season)+"季")
 	}
-	animes, err := c.SearchAnime(ctx, keyword)
-	if err != nil {
-		return nil, err
+	keywords = append(keywords, base)
+	var animes []AnimeCandidate
+	seen := map[string]bool{}
+	var lastErr error
+	for _, keyword := range keywords {
+		list, err := c.SearchAnime(ctx, keyword)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		for _, a := range list {
+			key := a.AnimeID
+			if strings.TrimSpace(key) == "" {
+				key = strings.ToLower(strings.TrimSpace(a.AnimeTitle))
+			}
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			animes = append(animes, a)
+		}
+		if len(animes) > 0 {
+			break
+		}
 	}
 	if len(animes) == 0 {
+		if lastErr != nil {
+			return nil, lastErr
+		}
 		return nil, fmt.Errorf("logvar: no anime matched")
 	}
-	key := CleanAnimeTitle(keyword)
 	sort.SliceStable(animes, func(i, j int) bool {
-		return scoreAnimeCandidate(animes[i], key, episode) > scoreAnimeCandidate(animes[j], key, episode)
+		return scoreAnimeCandidate(animes[i], base, episode, season) > scoreAnimeCandidate(animes[j], base, episode, season)
 	})
 	if len(animes) > 3 {
 		animes = animes[:3]

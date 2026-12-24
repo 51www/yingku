@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import Artplayer from "artplayer";
 import Hls from "hls.js";
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { EnhPlayerOverlay } from "@/components/EnhPlayerOverlay";
 import { EnhDanmakuLayer } from "@/components/EnhDanmakuLayer";
-import { putEnhProgress, type EnhVariant } from "@/lib/enhApi";
+import { putEnhProgress, searchEnhSubtitles, type EnhVariant } from "@/lib/enhApi";
 
-type SubtitleItem = { url: string; name?: string; label?: string; type: string; language?: string; ext?: string };
+type SubtitleItem = { url: string; name?: string; label?: string; type: string; language?: string; ext?: string; source?: string };
 
 type Props = {
   src: string;
@@ -51,7 +51,35 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
   const [subtitleOffset, setSubtitleOffset] = useState(0);
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
   const [lineMenuOpen, setLineMenuOpen] = useState(false);
+  const [extraSubtitles, setExtraSubtitles] = useState<SubtitleItem[]>([]);
+  const [subQuery, setSubQuery] = useState(title || "");
+  const [subSearching, setSubSearching] = useState(false);
+  const [subMessage, setSubMessage] = useState("");
   const subtitleInitRef = useRef(false);
+  const allSubtitles = useMemo(() => {
+    const seen = new Set<string>();
+    const list: SubtitleItem[] = [];
+    for (const item of [...(subtitles || []), ...extraSubtitles]) {
+      if (!item || !item.url) continue;
+      const key = item.url + "|" + (item.name || item.label || "");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(item);
+    }
+    return list;
+  }, [subtitles, extraSubtitles]);
+
+  useEffect(() => {
+    setExtraSubtitles([]);
+    setSubMessage("");
+    setSubtitleIndex(-1);
+    setSubMenuOpen(false);
+    subtitleInitRef.current = false;
+  }, [src, videoId]);
+
+  useEffect(() => {
+    setSubQuery(title || "");
+  }, [title]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -163,15 +191,15 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
   };
 
   useEffect(() => {
-    if (subtitleInitRef.current || !art || !subtitles || subtitles.length === 0) return;
+    if (subtitleInitRef.current || !art || allSubtitles.length === 0) return;
     subtitleInitRef.current = true;
     setSubtitleIndex(0);
-  }, [art, subtitles]);
+  }, [art, allSubtitles]);
 
   useEffect(() => {
     if (!art) return;
     const plugin = art.subtitle as unknown as { show: boolean; switch?: (url: string, options: Record<string, unknown>) => Promise<unknown> };
-    const sub = subtitleIndex >= 0 ? subtitles?.[subtitleIndex] : undefined;
+    const sub = subtitleIndex >= 0 ? allSubtitles[subtitleIndex] : undefined;
     const switchSub = plugin.switch;
     if (!sub || !switchSub) {
       plugin.show = false;
@@ -205,7 +233,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [art, subtitleIndex, subtitles, subtitleOffset]);
+  }, [art, subtitleIndex, allSubtitles, subtitleOffset]);
 
   useEffect(() => {
     setNextCountdown(null);
@@ -265,6 +293,32 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
     toggle();
   };
 
+  const runSubtitleSearch = async () => {
+    if (!videoId || !subQuery.trim()) return;
+    setSubSearching(true);
+    setSubMessage("");
+    try {
+      const results = await searchEnhSubtitles(videoId, subQuery.trim());
+      const normalized = (results || [])
+        .filter((item) => item && item.url && (item.type === "vtt" || item.type === "srt" || item.type === "ass"))
+        .map((item) => ({ ...item } as SubtitleItem));
+      if (normalized.length === 0) {
+        setSubMessage("没有找到匹配的字幕，试试输入更短的剧名");
+      } else {
+        setExtraSubtitles((prev) => {
+          const seen = new Set(prev.map((item) => item.url + "|" + (item.name || item.label || "")));
+          const fresh = normalized.filter((item) => !seen.has(item.url + "|" + (item.name || item.label || "")));
+          return [...prev, ...fresh];
+        });
+        setSubMessage("在线搜索到 " + normalized.length + " 条字幕，点击列表选择");
+      }
+    } catch (err) {
+      setSubMessage(err instanceof Error ? err.message : "字幕搜索失败");
+    } finally {
+      setSubSearching(false);
+    }
+  };
+
   const ratio = duration > 0 ? Math.min(1, Math.max(0, time / duration)) : 0;
 
   return (
@@ -278,7 +332,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
         <div className="enh-art-mount" ref={mountRef} />
         {art ? (
           <>
-            <EnhDanmakuLayer videoId={videoId} art={{ video: art.video }} />
+            <EnhDanmakuLayer videoId={videoId} title={title} art={{ video: art.video }} />
             <EnhPlayerOverlay videoId={videoId} art={{ video: art.video }} />
           </>
         ) : null}
@@ -328,15 +382,27 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
               ))}
             </div>
           )}
-          {subMenuOpen && subtitles && subtitles.length > 0 && (
+          {subMenuOpen && (
             <div className="enh-sub-menu">
               <div className="enh-sub-menu__head">选择字幕</div>
               <button type="button" className={subtitleIndex < 0 ? "is-active" : ""} onClick={() => { setSubtitleIndex(-1); setSubMenuOpen(false); }}>关闭字幕</button>
-              {subtitles.map((sub, index) => (
-                <button key={sub.url + index} type="button" className={subtitleIndex === index ? "is-active" : ""} onClick={() => { setSubtitleIndex(index); setSubMenuOpen(false); }}>
+              {allSubtitles.length === 0 && <div className="enh-sub-empty">暂无自动字幕，可在下方手动搜索</div>}
+              {allSubtitles.map((sub, index) => (
+                <button key={sub.url + index} type="button" className={subtitleIndex === index ? "is-active" : ""} onClick={() => { subtitleInitRef.current = true; setSubtitleIndex(index); setSubMenuOpen(false); }}>
                   {sub.name || sub.label || sub.language || `字幕 ${index + 1}`}
                 </button>
               ))}
+              <div className="enh-sub-search">
+                <input
+                  type="text"
+                  value={subQuery}
+                  placeholder="输入剧名或文件名搜索字幕"
+                  onChange={(event) => setSubQuery(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === "Enter") void runSubtitleSearch(); }}
+                />
+                <button type="button" disabled={subSearching} onClick={() => void runSubtitleSearch()}>{subSearching ? "搜索中…" : "搜索字幕"}</button>
+              </div>
+              {subMessage && <div className="enh-sub-msg">{subMessage}</div>}
               <div className="enh-sub-offset">
                 <span>偏移 {subtitleOffset > 0 ? "+" : ""}{subtitleOffset.toFixed(1)}s</span>
                 <div>
@@ -361,7 +427,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
             <button type="button" className="enh-tool-text" onClick={() => window.dispatchEvent(new CustomEvent("enh:dm-toggle"))}>弹幕</button>
             <button type="button" className="enh-tool-text" onClick={() => window.dispatchEvent(new CustomEvent("enh:dm-panel"))}>弹幕设置</button>
             <button type="button" className="enh-tool-text" onClick={() => window.dispatchEvent(new CustomEvent("enh:skip-panel"))}>片头片尾</button>
-            <button type="button" className="enh-tool-text" onClick={() => { if (subtitles && subtitles.length > 0) { setSubMenuOpen((v) => !v); setLineMenuOpen(false); } }} disabled={!subtitles || subtitles.length === 0}>
+            <button type="button" className="enh-tool-text" onClick={() => { setSubMenuOpen((v) => !v); setLineMenuOpen(false); }}>
               {subtitleIndex >= 0 ? `字幕 ${subtitleIndex + 1}` : "字幕"}
             </button>
             {variants && variants.length > 1 && (

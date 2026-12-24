@@ -9879,6 +9879,118 @@
           }
         }
       }
+    },
+    "/api/enh/subtitles/{videoId}/search": {
+      "get": {
+        "operationId": "get_api_enh_subtitles_videoId_search",
+        "summary": "Search Subtitles By Name",
+        "tags": [
+          "Library"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "videoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubtitleDTO"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/p/subtitle/{id}/manual/{index}": {
+      "get": {
+        "operationId": "get_p_subtitle_id_manual_index",
+        "summary": "Manual Subtitle File",
+        "tags": [
+          "Media"
+        ],
+        "x-role": "user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Media/file bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Requested byte range"
+          },
+          "302": {
+            "description": "Redirect to a provider URL"
+          },
+          "401": {
+            "description": "Session missing or expired"
+          },
+          "404": {
+            "description": "Resource missing"
+          },
+          "416": {
+            "description": "Range not satisfiable"
+          }
+        }
+      }
     }
   },
   "components": {

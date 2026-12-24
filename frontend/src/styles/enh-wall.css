@@ -1534,3 +1534,14 @@
   }
   .enh-page .enh-tv-tag:hover { border-color: rgba(255, 143, 199, 0.5); }
 }
+
+.enh-dm-hint { position: absolute; left: 14px; top: 14px; pointer-events: auto; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(123, 227, 255, 0.4); background: rgba(10, 14, 38, 0.78); color: #dff5ff; font-size: 12px; cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.enh-dm-panel { max-height: 70%; overflow-y: auto; }
+.enh-dm-panel .enh-dm-info { margin-bottom: 8px; }
+.enh-dm-candidates { max-height: 220px; overflow-y: auto; margin-bottom: 4px; }
+.enh-sub-empty { padding: 4px 8px 8px; color: var(--text-muted); font-size: 11.5px; }
+.enh-sub-search { display: flex; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+.enh-sub-search input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border-default); background: var(--bg-sunken); color: var(--text-strong); font-size: 11.5px; outline: none; }
+.enh-sub-search button { flex: none; height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--border-default); background: var(--bg-hover); color: var(--text-default); font-size: 11.5px; cursor: pointer; }
+.enh-sub-msg { padding: 4px 6px; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+

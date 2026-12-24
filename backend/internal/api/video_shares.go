@@ -443,8 +443,6 @@ func (s *Server) serveSubtitleSelection(
 	v *catalog.Video,
 	index int,
 ) {
-	var sub subtitles.Subtitle
-	var resp *http.Response
 	for attempt := 0; attempt < 2; attempt++ {
 		subs, err := s.loadVideoSubtitles(r.Context(), v)
 		if err != nil {
@@ -455,20 +453,15 @@ func (s *Server) serveSubtitleSelection(
 			writeErr(w, r, http.StatusNotFound, errors.New("subtitle not found"))
 			return
 		}
-		sub = subs[index]
-		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, sub.URL, nil)
-		if err != nil {
-			writeErr(w, r, http.StatusBadGateway, err)
-			return
-		}
-		req.Header.Set("User-Agent", "Mozilla/5.0")
-		resp, err = subtitleHTTPClient.Do(req)
+		sub := subs[index]
+		resp, err := s.openSubtitleResponse(r.Context(), sub)
 		if err != nil {
 			writeErr(w, r, http.StatusBadGateway, err)
 			return
 		}
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			break
+			s.writeSubtitleResponse(w, r, sub, resp)
+			return
 		}
 		status := resp.StatusCode
 		_ = resp.Body.Close()
@@ -479,6 +472,18 @@ func (s *Server) serveSubtitleSelection(
 		writeErr(w, r, http.StatusBadGateway, fmt.Errorf("subtitle upstream status=%d", status))
 		return
 	}
+}
+
+func (s *Server) openSubtitleResponse(ctx context.Context, sub subtitles.Subtitle) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sub.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0")
+	return subtitleHTTPClient.Do(req)
+}
+
+func (s *Server) writeSubtitleResponse(w http.ResponseWriter, r *http.Request, sub subtitles.Subtitle, resp *http.Response) {
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSubtitleBytes+1))
 	if err != nil {

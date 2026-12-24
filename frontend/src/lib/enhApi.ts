@@ -247,6 +247,33 @@ export function putEnhProgress(
     body: JSON.stringify(body),
   });
 }
+
+export function saveEnhProgressBeacon(videoId: string, positionS: number, durationS: number): void {
+  if (!videoId || !Number.isFinite(positionS) || positionS <= 0) return;
+  try {
+    void fetch("/api/enh/progress/" + encodeURIComponent(videoId), {
+      method: "PUT",
+      credentials: "same-origin",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ positionS, durationS: Number.isFinite(durationS) ? durationS : 0 }),
+    }).catch(() => undefined);
+  } catch { /* ignore */ }
+}
+
+export type EnhSubtitleItem = {
+  name: string;
+  label: string;
+  language?: string;
+  ext: string;
+  type: string;
+  url: string;
+  source: string;
+};
+
+export function searchEnhSubtitles(videoId: string, q: string): Promise<EnhSubtitleItem[]> {
+  return getJSON<EnhSubtitleItem[]>("/api/enh/subtitles/" + encodeURIComponent(videoId) + "/search?q=" + encodeURIComponent(q));
+}
 export type EnhDanmakuItem = { time: number; mode: number; color: string; text: string };
 export type EnhDanmakuResponse = {
   bound: boolean;

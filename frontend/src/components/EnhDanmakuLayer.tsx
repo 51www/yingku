@@ -37,7 +37,7 @@ function lowerBound(items: EnhDanmakuItem[], time: number): number {
   return lo;
 }
 
-export function EnhDanmakuLayer({ videoId, art }: { videoId?: string; art: ArtLike | null }) {
+export function EnhDanmakuLayer({ videoId, art, title }: { videoId?: string; art: ArtLike | null; title?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const itemsRef = useRef<EnhDanmakuItem[]>([]);
   const activeRef = useRef<ActiveItem[]>([]);
@@ -49,9 +49,12 @@ export function EnhDanmakuLayer({ videoId, art }: { videoId?: string; art: ArtLi
   const [enabled, setEnabled] = useState(true);
   const enabledRef = useRef(true);
   const [bound, setBound] = useState(false);
+  const [ready, setReady] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(title || "");
   const [candidates, setCandidates] = useState<EnhDanmakuSearchItem[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [source, setSource] = useState<{ animeTitle: string; episodeTitle: string; episodeId: string } | null>(null);
   const [message, setMessage] = useState("");
   const [opacity, setOpacity] = useState(90);
   const [sizeIdx, setSizeIdx] = useState(1);
@@ -96,17 +99,31 @@ export function EnhDanmakuLayer({ videoId, art }: { videoId?: string; art: ArtLi
     try {
       const res = await fetchEnhDanmaku(videoId, refresh);
       setBound(res.bound);
+      setSource(res.source || null);
       itemsRef.current = res.items || [];
       activeRef.current = [];
       cursorRef.current = 0;
       lastTimeRef.current = -1;
+      setReady(true);
     } catch {
       setBound(false);
+      setSource(null);
       itemsRef.current = [];
+      setReady(true);
     }
   }
 
-  useEffect(() => { void load(); }, [videoId]);
+  useEffect(() => {
+    setReady(false);
+    setCandidates([]);
+    setMessage("");
+    setQuery(title || "");
+    void load();
+  }, [videoId]);
+
+  useEffect(() => {
+    setQuery(title || "");
+  }, [title]);
 
   useEffect(() => {
     if (!videoId || !art?.video) return;
@@ -264,18 +281,26 @@ export function EnhDanmakuLayer({ videoId, art }: { videoId?: string; art: ArtLi
   }, []);
 
   async function runSearch() {
-    if (!query.trim()) return;
+    const keyword = query.trim();
+    if (!keyword || searching) return;
+    setSearching(true);
+    setMessage("");
     try {
-      setCandidates(await searchEnhDanmaku(query.trim()));
-      setMessage("");
+      const list = await searchEnhDanmaku(keyword);
+      setCandidates(list || []);
+      if ((list || []).length === 0) setMessage("没有找到匹配的弹幕，换个名字试试");
     } catch (err) {
+      setCandidates([]);
       setMessage(err instanceof Error ? err.message : "搜索失败");
+    } finally {
+      setSearching(false);
     }
   }
   async function pick(c: EnhDanmakuSearchItem) {
     if (!videoId) return;
     try {
       await bindEnhDanmaku(videoId, { episodeId: c.episodeId, animeId: c.animeId, animeTitle: c.animeTitle, episodeTitle: c.episodeTitle });
+      setCandidates([]);
       setPanelOpen(false);
       setMessage("已绑定弹幕");
       await load(true);
@@ -288,24 +313,32 @@ export function EnhDanmakuLayer({ videoId, art }: { videoId?: string; art: ArtLi
   return (
     <div className="enh-dm-layer">
       <canvas ref={canvasRef} className="enh-dm-canvas" aria-hidden="true" />
+      {ready && !bound && !panelOpen && (
+        <button type="button" className="enh-dm-hint" onClick={() => setPanelOpen(true)}>未自动匹配到弹幕 · 手动搜索</button>
+      )}
       {panelOpen && (
         <div className="enh-dm-panel">
-          {!bound ? (
-            <>
-              <div className="enh-dm-search">
-                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索剧名…" onKeyDown={(e) => { if (e.key === "Enter") void runSearch(); }} />
-                <button type="button" onClick={() => void runSearch()}>搜索</button>
-              </div>
+          <div className="enh-dm-info">
+            {bound
+              ? "弹幕来源：" + (source?.animeTitle || "已匹配") + (source?.episodeTitle ? " · " + source.episodeTitle : "")
+              : "未自动匹配到弹幕，可输入剧名或「剧名 第1集」手动搜索。"}
+          </div>
+          <div className="enh-dm-search">
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={bound ? "更换剧名重新搜索…" : "输入剧名搜索…"} onKeyDown={(e) => { if (e.key === "Enter") void runSearch(); }} />
+            <button type="button" disabled={searching} onClick={() => void runSearch()}>{searching ? "搜索中…" : "搜索"}</button>
+          </div>
+          {candidates.length > 0 && (
+            <div className="enh-dm-candidates">
               {candidates.map((c) => (
                 <button type="button" className="enh-dm-candidate" key={c.episodeId} onClick={() => void pick(c)}>
                   <strong>{c.animeTitle}</strong>
                   <span>{c.episodeTitle} · {c.provider || "LogVar"} · {c.danmakuCount} 条</span>
                 </button>
               ))}
-            </>
-          ) : (
+            </div>
+          )}
+          {bound && (
             <>
-              <div className="enh-dm-info">弹幕已自动匹配，超过同屏上限的弹幕会自动丢弃避免遮挡。</div>
               <label className="enh-dm-row"><span>透明度</span><input type="range" min={30} max={100} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} /><b>{opacity}%</b></label>
               <div className="enh-dm-row"><span>字号</span><div className="enh-dm-seg">{[0, 1, 2].map((i) => (<button key={i} type="button" className={sizeIdx === i ? "is-active" : ""} onClick={() => setSizeIdx(i)}>{["小", "中", "大"][i]}</button>))}</div></div>
               <div className="enh-dm-row"><span>速度</span><div className="enh-dm-seg">{[0, 1, 2].map((i) => (<button key={i} type="button" className={speedIdx === i ? "is-active" : ""} onClick={() => setSpeedIdx(i)}>{["慢", "中", "快"][i]}</button>))}</div></div>

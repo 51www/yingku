@@ -107,6 +107,9 @@ type Server struct {
 	subtitleCacheMu  sync.Mutex
 	subtitleCache    map[string]subtitleCacheEntry
 	subtitleCacheNow func() time.Time
+
+	manualSubtitleMu sync.Mutex
+	manualSubtitles  map[string]manualSubtitleEntry
 }
 
 // InvalidateTagCache makes catalog mutations visible to the public tag list
@@ -334,7 +337,7 @@ func (s *Server) RegisterRoutes(r chi.Router, a *auth.Authenticator) {
 		// ENH: enhancement status for the forked frontend. When disabled the UI keeps original behavior.
 		r.With(applog.QuietRequestLog).Get("/api/enh/status", s.handleEnhStatus)
 		r.With(applog.QuietRequestLog).Get("/api/enh/wall", s.handleEnhWall)
-			r.With(applog.QuietRequestLog).Get("/api/enh/folders", s.handleEnhFolders)
+		r.With(applog.QuietRequestLog).Get("/api/enh/folders", s.handleEnhFolders)
 		r.With(applog.QuietRequestLog).Get("/api/enh/continue", s.handleEnhContinueWatching)
 		r.With(applog.QuietRequestLog).Get("/api/enh/discover", s.handleEnhDiscover)
 		r.With(applog.QuietRequestLog).Get("/api/enh/follow", s.handleEnhFollowList)
@@ -351,6 +354,7 @@ func (s *Server) RegisterRoutes(r chi.Router, a *auth.Authenticator) {
 		r.With(applog.QuietRequestLog).Get("/api/enh/series/{videoId}", s.handleEnhSeriesDetail)
 		r.Put("/api/enh/skip/{videoId}", s.handleEnhPutSkip)
 		r.Put("/api/enh/progress/{videoId}", s.handleEnhPutProgress)
+		r.With(applog.QuietRequestLog).Get("/api/enh/subtitles/{videoId}/search", s.handleEnhSubtitleSearch)
 		r.With(applog.QuietRequestLog).Get("/api/enh/danmaku/search", s.handleEnhDanmakuSearch)
 		r.Post("/api/enh/danmaku/{videoId}/bind", s.handleEnhDanmakuBind)
 		r.Delete("/api/enh/danmaku/{videoId}/bind", s.handleEnhDanmakuUnbind)
@@ -363,6 +367,7 @@ func (s *Server) RegisterRoutes(r chi.Router, a *auth.Authenticator) {
 		r.Get("/p/hls/{id}/{sessionID}/{resource}", s.handleVideoHLS)
 		r.Head("/p/hls/{id}/{sessionID}/{resource}", s.handleVideoHLS)
 		r.Get("/p/subtitle/{id}/{index}", s.handleSubtitleFile)
+		r.Get("/p/subtitle/{id}/manual/{index}", s.handleManualSubtitleFile)
 		r.Get("/p/upload/{videoID}", s.handleUploadedVideo)
 		r.Get("/p/preview/{videoID}", s.handlePreview)
 		r.Get("/p/thumb/{videoID}", s.handleThumb)
@@ -1266,7 +1271,7 @@ func subtitleLookupAliases(v *catalog.Video) []string {
 			return []string{code}
 		}
 	}
-	return nil
+	return enhSubtitleLookupAliases(v)
 }
 
 func subtitleCacheKey(v *catalog.Video, req subtitles.Request) string {
@@ -1441,6 +1446,10 @@ func subtitleOrderKey(sub subtitles.Subtitle) string {
 }
 
 func mapSubtitles(videoID string, subs []subtitles.Subtitle) []SubtitleDTO {
+	return mapSubtitlesWithPrefix(subs, "/p/subtitle/"+pathSegment(videoID))
+}
+
+func mapSubtitlesWithPrefix(subs []subtitles.Subtitle, prefix string) []SubtitleDTO {
 	out := make([]SubtitleDTO, 0, len(subs))
 	for index, sub := range subs {
 		ext := normalizeSubtitleExt(sub.Ext)
@@ -1455,7 +1464,7 @@ func mapSubtitles(videoID string, subs []subtitles.Subtitle) []SubtitleDTO {
 			Language: strings.TrimSpace(sub.Language),
 			Ext:      ext,
 			Type:     typ,
-			URL:      fmt.Sprintf("/p/subtitle/%s/%d", pathSegment(videoID), index),
+			URL:      fmt.Sprintf("%s/%d", prefix, index),
 			Source:   strings.TrimSpace(sub.SourceLabel),
 		})
 	}
