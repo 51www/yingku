@@ -89,7 +89,9 @@ export default function EnhPlayPage() {
 
   const seasons = useMemo(() => (series ? groupBySeason(series.episodes) : []), [series]);
   const trustedMovie = meta?.mediaType === "movie" && (meta.matchStatus === "auto" || meta.matchStatus === "manual");
-  const isTv = meta?.mediaType === "tv" || (!trustedMovie && seasons.length > 0);
+  const episodeList = series?.episodes ?? [];
+  const episodesHaveNumbers = episodeList.some((ep) => (ep.season || 0) > 0 || (ep.episode || 0) > 0);
+  const isTv = meta?.mediaType === "tv" || (!trustedMovie && (episodeList.length > 1 || (episodeList.length > 0 && episodesHaveNumbers)));
 
   if (error) {
     return (
