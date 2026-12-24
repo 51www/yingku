@@ -1,46 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900" role="img" aria-label="暂无封面">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1b2352"/>
-      <stop offset="0.5" stop-color="#111638"/>
-      <stop offset="1" stop-color="#090c22"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#101a2e"/>
+      <stop offset="0.55" stop-color="#0a0f1c"/>
+      <stop offset="1" stop-color="#06080f"/>
     </linearGradient>
-    <radialGradient id="glowA" cx="20%" cy="20%" r="62%">
-      <stop offset="0" stop-color="#7be3ff" stop-opacity="0.42"/>
-      <stop offset="1" stop-color="#7be3ff" stop-opacity="0"/>
+    <radialGradient id="glow" cx="26%" cy="18%" r="66%">
+      <stop offset="0" stop-color="#4d7cff" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#7aa2ff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#7aa2ff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glowB" cx="85%" cy="78%" r="62%">
-      <stop offset="0" stop-color="#ff8fc7" stop-opacity="0.36"/>
-      <stop offset="1" stop-color="#ff8fc7" stop-opacity="0"/>
+    <radialGradient id="vignette" cx="50%" cy="48%" r="76%">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.45"/>
     </radialGradient>
-    <radialGradient id="glowC" cx="50%" cy="45%" r="42%">
-      <stop offset="0" stop-color="#b8a7ff" stop-opacity="0.26"/>
-      <stop offset="1" stop-color="#b8a7ff" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="edgeTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
     <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#dff9ff"/>
-      <stop offset="0.5" stop-color="#b8a7ff"/>
-      <stop offset="1" stop-color="#ff9fd0"/>
+      <stop offset="0" stop-color="#f8fafc" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#9db7ff" stop-opacity="0.76"/>
     </linearGradient>
-    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.2" fill="#ffffff" opacity="0.11"/>
-    </pattern>
   </defs>
   <rect width="600" height="900" fill="url(#bg)"/>
-  <rect width="600" height="900" fill="url(#glowA)"/>
-  <rect width="600" height="900" fill="url(#glowB)"/>
-  <rect width="600" height="900" fill="url(#glowC)"/>
-  <rect width="600" height="900" fill="url(#dots)" opacity="0.5"/>
-  <g transform="translate(300 406)">
-    <circle r="108" fill="#ffffff" fill-opacity="0.07" stroke="#ffffff" stroke-opacity="0.24" stroke-width="2"/>
-    <circle r="84" fill="#ffffff" fill-opacity="0.05" stroke="url(#mark)" stroke-width="2.5" opacity="0.85"/>
-    <path d="M-22 -38 L43 0 L-22 38 Z" fill="url(#mark)"/>
-    <g fill="#ffe38a">
-      <path d="M74 -70 l7 16 16 7 -16 7 -7 16 -7 -16 -16 -7 16 -7z" opacity="0.9"/>
-      <path d="M-82 54 l5 11 11 5 -11 5 -5 11 -5 -11 -11 -5 11 -5z" opacity="0.75"/>
-      <path d="M66 62 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4z" opacity="0.65"/>
-    </g>
+  <rect width="600" height="900" fill="url(#glow)"/>
+  <rect width="600" height="900" fill="url(#vignette)"/>
+  <rect width="600" height="120" fill="url(#edgeTop)"/>
+  <rect x="34" y="34" width="532" height="832" rx="26" fill="none" stroke="#ffffff" stroke-opacity="0.055" stroke-width="1.5"/>
+  <g transform="translate(300 402)">
+    <rect x="-92" y="-64" width="184" height="128" rx="20" fill="#ffffff" fill-opacity="0.035" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>
+    <circle cx="0" cy="0" r="46" fill="#ffffff" fill-opacity="0.05" stroke="url(#mark)" stroke-opacity="0.55" stroke-width="2"/>
+    <path d="M-13 -22 L27 0 L-13 22 Z" fill="url(#mark)"/>
   </g>
-  <text x="300" y="576" text-anchor="middle" fill="#f8faff" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="34" font-weight="700" letter-spacing="6">暂无封面</text>
-  <text x="300" y="620" text-anchor="middle" fill="#a8b6e6" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="20" font-weight="600" letter-spacing="10">影库</text>
+  <text x="300" y="566" text-anchor="middle" fill="#eaf0fb" fill-opacity="0.86" font-family="'Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="30" font-weight="600" letter-spacing="6">暂无封面</text>
+  <rect x="279" y="588" width="42" height="2" rx="1" fill="#f5c66a" fill-opacity="0.75"/>
+  <text x="300" y="622" text-anchor="middle" fill="#9fb0d0" fill-opacity="0.6" font-family="'Inter','Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="16" font-weight="500" letter-spacing="9">影库</text>
 </svg>
