@@ -1792,3 +1792,30 @@
   .enh-page .enh-cw-card:hover .enh-cw-card__title { color: #fff; }
 }
 
+
+/* ---- 继续观看卡片：固定宽度，长文件名不撑开卡片 ---- */
+.enh-page .enh-continue__row { align-items: flex-start; }
+.enh-page .enh-cw-card {
+  flex: 0 0 264px;
+  width: 264px;
+  max-width: 264px;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  scroll-snap-align: start;
+}
+.enh-page .enh-cw-card__thumb { width: 100%; }
+.enh-page .enh-cw-card__title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .enh-page .enh-cw-card {
+    flex-basis: 210px;
+    width: 210px;
+    max-width: 210px;
+  }
+}
+
