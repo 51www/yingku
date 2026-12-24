@@ -1819,3 +1819,58 @@
   }
 }
 
+
+/* ---- 长标题 / 长文件名防溢出（播放页） ---- */
+.enh-play-page .enh-play-title { overflow: hidden; }
+.enh-play-page .enh-play-title__main { overflow: hidden; }
+.enh-play-page .enh-play-title__main strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enh-play-page .enh-play-epchip { flex: none; }
+.enh-play-page .enh-play-eptitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enh-play-page .enh-play-title__sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enh-play-page .enh-play-info { overflow-x: hidden; }
+.enh-play-page .enh-info-head h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.enh-play-page .enh-info-credits,
+.enh-play-page .enh-info-overview { overflow-wrap: anywhere; }
+.enh-play-page .enh-info-episodes .enh-episode {
+  min-width: 0;
+  overflow: hidden;
+}
+.enh-play-page .enh-info-episodes .enh-episode__main {
+  width: 100%;
+  min-width: 0;
+}
+.enh-play-page .enh-info-episodes .enh-episode__main strong {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
