@@ -126,6 +126,22 @@ func TestScrapeVideoDoubanFallback(t *testing.T) {
 		t.Fatalf("douban match should not stay pending: %+v err=%v", pending, err)
 	}
 
+	// A scraper without TMDB (no API key configured) must still resolve via Douban.
+	doubanOnly := &Scraper{Catalog: cat, Douban: douban, MinScore: 0.6}
+	res = doubanOnly.ScrapeVideo(context.Background(), catalog.EnhVideoSource{
+		VideoID: "q:3", DriveID: "q", FileName: "航拍中国.S01E03.1080p.mkv", DirPath: "纪录片/航拍中国",
+	})
+	if res.Status != "auto" || res.Title != "航拍中国" || res.TMDBID != 0 {
+		t.Fatalf("douban-only scrape result = %+v", res)
+	}
+	meta, err = cat.GetEnhMediaMeta(context.Background(), "q:3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.PosterPath == "" || meta.MatchStatus != "auto" || meta.Season != 1 || meta.Episode != 3 {
+		t.Fatalf("douban-only meta = %+v", meta)
+	}
+
 	res = scraper.ScrapeVideo(context.Background(), catalog.EnhVideoSource{VideoID: "q:2", DriveID: "q", FileName: "Totally.Unknown.Film.1999.mkv"})
 	if res.Status != "failed" && res.Status != "pending" {
 		t.Fatalf("unmatched result = %+v", res)

@@ -176,11 +176,11 @@ export default function EnhManagePage() {
             <section className="enh-panel">
               <h2>刮削与弹幕</h2>
               <label className="enh-field">
-                <span>TMDB API Key {settings?.tmdbApiKeySet ? "（已设置）" : ""}</span>
+                <span>TMDB API Key（可选，留空则仅用豆瓣刮削）{settings?.tmdbApiKeySet ? "（已设置）" : ""}</span>
                 <input
                   type="password"
                   className="enh-input"
-                  placeholder={settings?.tmdbApiKeySet ? "留空保持不变" : "粘贴 TMDB 读取令牌"}
+                  placeholder={settings?.tmdbApiKeySet ? "留空保持不变" : "留空即仅用豆瓣，无需 TMDB"}
                   value={tmdbKey}
                   onChange={(event) => setTmdbKey(event.target.value)}
                 />

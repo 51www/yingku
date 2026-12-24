@@ -233,7 +233,7 @@ func doubanMetaFromSubject(src catalog.EnhVideoSource, parsed ParsedName, subjec
 	return meta
 }
 
-func isDoubanNetworkErr(err error) bool {
+func isNetworkLookupErr(err error) bool {
 	if err == nil {
 		return false
 	}
@@ -277,7 +277,7 @@ func (s *Scraper) noteDoubanSuccess() {
 // Douban-matched entries can still gain a TMDB id, backdrop and higher quality
 // artwork when an English alias exists.
 func (s *Scraper) enrichFromTMDBByAlias(ctx context.Context, meta *catalog.EnhMediaMeta, parsed ParsedName, subject *DoubanSubject) {
-	if meta == nil || s.TMDB == nil {
+	if meta == nil || s.TMDB == nil || !s.tmdbAllowed() {
 		return
 	}
 	for _, query := range doubanTMDBQueries(parsed, subject) {
@@ -289,6 +289,9 @@ func (s *Scraper) enrichFromTMDBByAlias(ctx context.Context, meta *catalog.EnhMe
 		candidates, errs := s.searchCandidates(ctx, aliasParsed)
 		if len(candidates) == 0 {
 			if len(errs) > 0 {
+				if isNetworkLookupErr(errs[0]) {
+					s.noteTMDBFailure()
+				}
 				return
 			}
 			continue
@@ -356,18 +359,29 @@ func (s *Scraper) scrapeWithDouban(ctx context.Context, src catalog.EnhVideoSour
 	}
 	var candidates []DoubanCandidate
 	for _, query := range doubanQueries(parsed) {
+		if cached, ok := s.doubanSearchCache.Load(query); ok {
+			if items, ok := cached.([]DoubanCandidate); ok {
+				if len(items) > 0 {
+					candidates = items
+					break
+				}
+				continue
+			}
+		}
 		items, err := s.Douban.Search(ctx, query)
 		if err != nil {
-			if isDoubanNetworkErr(err) {
+			if isNetworkLookupErr(err) {
 				s.noteDoubanFailure()
 				return nil, nil
 			}
 			continue
 		}
 		if len(items) > 0 {
+			s.doubanSearchCache.Store(query, items)
 			candidates = items
 			break
 		}
+		s.doubanSearchCache.Store(query, []DoubanCandidate{})
 	}
 	if len(candidates) == 0 {
 		return nil, nil
@@ -376,28 +390,38 @@ func (s *Scraper) scrapeWithDouban(ctx context.Context, src catalog.EnhVideoSour
 	if !matched {
 		return nil, nil
 	}
-	subject, err := s.Douban.Subject(ctx, best.ID)
-	if err != nil || subject == nil {
-		if err != nil && isDoubanNetworkErr(err) {
-			s.noteDoubanFailure()
+	var subject *DoubanSubject
+	if cached, ok := s.doubanSubjectCache.Load(best.ID); ok {
+		if cachedSubject, ok := cached.(*DoubanSubject); ok {
+			subject = cachedSubject
 		}
-		return nil, nil
 	}
-	s.noteDoubanSuccess()
-	if strings.TrimSpace(subject.Title) == "" {
-		subject.Title = best.Title
-	}
-	if subject.Year == "" {
-		subject.Year = best.Year
-	}
-	if subject.PosterURL == "" {
-		subject.PosterURL = best.PosterURL
-	}
-	if subject.Type == "" {
-		subject.Type = best.Type
-	}
-	if !subject.IsTV && (strings.EqualFold(strings.TrimSpace(best.Type), "tv") || strings.TrimSpace(best.Episode) != "") {
-		subject.IsTV = true
+	if subject == nil {
+		fetched, err := s.Douban.Subject(ctx, best.ID)
+		if err != nil || fetched == nil {
+			if err != nil && isNetworkLookupErr(err) {
+				s.noteDoubanFailure()
+			}
+			return nil, nil
+		}
+		s.noteDoubanSuccess()
+		if strings.TrimSpace(fetched.Title) == "" {
+			fetched.Title = best.Title
+		}
+		if fetched.Year == "" {
+			fetched.Year = best.Year
+		}
+		if fetched.PosterURL == "" {
+			fetched.PosterURL = best.PosterURL
+		}
+		if fetched.Type == "" {
+			fetched.Type = best.Type
+		}
+		if !fetched.IsTV && (strings.EqualFold(strings.TrimSpace(best.Type), "tv") || strings.TrimSpace(best.Episode) != "") {
+			fetched.IsTV = true
+		}
+		s.doubanSubjectCache.Store(best.ID, fetched)
+		subject = fetched
 	}
 	meta := doubanMetaFromSubject(src, parsed, subject, score)
 	if tryTMDB {

@@ -198,14 +198,17 @@ func (s *Server) handleEnhScrapeBatch(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, http.StatusConflict, errors.New("enhancement is disabled"))
 		return
 	}
-	client, values, err := s.enhTMDBClient(r)
+	values, err := s.currentEnhValues(r)
 	if err != nil {
-		if strings.Contains(err.Error(), "not configured") {
-			writeErr(w, r, http.StatusBadRequest, err)
-		} else {
-			writeServiceUnavailable(w, r, "prepare tmdb client", err)
-		}
+		writeServiceUnavailable(w, r, "load enhancement settings", err)
 		return
+	}
+	// TMDB is optional: without an API key the scraper resolves metadata
+	// through Douban only. When a key is present but TMDB is unreachable the
+	// scraper cools down and falls back to Douban per item.
+	var client *enh.TMDBClient
+	if strings.TrimSpace(values.TMDBAPIKey) != "" {
+		client = enh.NewTMDBClient(values.TMDBAPIKey, values.TMDBAPIBase, values.TMDBLanguage, values.TMDBQPSLimit)
 	}
 	var req enhScrapeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

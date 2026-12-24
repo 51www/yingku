@@ -23,6 +23,40 @@ type Scraper struct {
 	doubanMu       sync.Mutex
 	doubanFailures int
 	doubanCooldown time.Time
+
+	tmdbMu       sync.Mutex
+	tmdbFailures int
+	tmdbCooldown time.Time
+
+	doubanSearchCache  sync.Map // query -> []DoubanCandidate
+	doubanSubjectCache sync.Map // subject id -> *DoubanSubject
+}
+
+const (
+	tmdbFailureLimit = 2
+	tmdbCooldownSpan = 2 * time.Minute
+)
+
+func (s *Scraper) tmdbAllowed() bool {
+	s.tmdbMu.Lock()
+	defer s.tmdbMu.Unlock()
+	return time.Now().After(s.tmdbCooldown)
+}
+
+func (s *Scraper) noteTMDBFailure() {
+	s.tmdbMu.Lock()
+	defer s.tmdbMu.Unlock()
+	s.tmdbFailures++
+	if s.tmdbFailures >= tmdbFailureLimit {
+		s.tmdbFailures = 0
+		s.tmdbCooldown = time.Now().Add(tmdbCooldownSpan)
+	}
+}
+
+func (s *Scraper) noteTMDBSuccess() {
+	s.tmdbMu.Lock()
+	defer s.tmdbMu.Unlock()
+	s.tmdbFailures = 0
 }
 
 // ScrapeResult is the outcome of scraping one video.
@@ -88,36 +122,33 @@ func scrapeSources(src catalog.EnhVideoSource, parsed ParsedName, details TMDBDe
 }
 
 func (s *Scraper) searchCandidates(ctx context.Context, parsed ParsedName) ([]TMDBCandidate, []error) {
+	if s == nil || s.TMDB == nil || strings.TrimSpace(parsed.Query) == "" {
+		return nil, nil
+	}
+	searchTV := func() ([]TMDBCandidate, error) {
+		return s.TMDB.SearchTV(ctx, parsed.Query, parsed.Year)
+	}
+	searchMovie := func() ([]TMDBCandidate, error) {
+		return s.TMDB.SearchMovie(ctx, parsed.Query, parsed.Year)
+	}
+	order := []func() ([]TMDBCandidate, error){searchMovie, searchTV}
+	if parsed.IsTV {
+		order = []func() ([]TMDBCandidate, error){searchTV, searchMovie}
+	}
 	var candidates []TMDBCandidate
 	var errs []error
-	searchTV := func() {
-		if parsed.Query == "" {
-			return
-		}
-		items, err := s.TMDB.SearchTV(ctx, parsed.Query, parsed.Year)
+	for _, search := range order {
+		items, err := search()
 		if err != nil {
 			errs = append(errs, err)
-			return
+			// A network-level failure affects every TMDB call; skip the
+			// second search so the Douban fallback runs without extra waits.
+			if isNetworkLookupErr(err) {
+				break
+			}
+			continue
 		}
 		candidates = append(candidates, items...)
-	}
-	searchMovie := func() {
-		if parsed.Query == "" {
-			return
-		}
-		items, err := s.TMDB.SearchMovie(ctx, parsed.Query, parsed.Year)
-		if err != nil {
-			errs = append(errs, err)
-			return
-		}
-		candidates = append(candidates, items...)
-	}
-	if parsed.IsTV {
-		searchTV()
-		searchMovie()
-	} else {
-		searchMovie()
-		searchTV()
 	}
 	return candidates, errs
 }
@@ -125,7 +156,7 @@ func (s *Scraper) searchCandidates(ctx context.Context, parsed ParsedName) ([]TM
 // ScrapeVideo scrapes one video synchronously.
 func (s *Scraper) ScrapeVideo(ctx context.Context, src catalog.EnhVideoSource) ScrapeResult {
 	result := ScrapeResult{VideoID: src.VideoID, Status: "failed"}
-	if s == nil || s.TMDB == nil || s.Catalog == nil {
+	if s == nil || s.Catalog == nil || (s.TMDB == nil && s.Douban == nil) {
 		result.Error = "scraper is not configured"
 		return result
 	}
@@ -134,10 +165,21 @@ func (s *Scraper) ScrapeVideo(ctx context.Context, src catalog.EnhVideoSource) S
 		fileName = src.Title
 	}
 	parsed := ParseVideoSource(fileName, src.Title, src.DirPath)
-	candidates, searchErrs := s.searchCandidates(ctx, parsed)
+	var candidates []TMDBCandidate
+	var searchErrs []error
+	tmdbTried := false
+	if s.TMDB != nil && s.tmdbAllowed() {
+		tmdbTried = true
+		candidates, searchErrs = s.searchCandidates(ctx, parsed)
+		if len(searchErrs) > 0 && len(candidates) == 0 {
+			s.noteTMDBFailure()
+		} else if len(searchErrs) == 0 {
+			s.noteTMDBSuccess()
+		}
+	}
 	best, score, matched := BestCandidate(parsed, candidates, s.MinScore)
 	if !matched {
-		tryTMDB := len(searchErrs) == 0 || len(candidates) > 0
+		tryTMDB := tmdbTried && (len(searchErrs) == 0 || len(candidates) > 0)
 		if meta, fallback := s.scrapeWithDouban(ctx, src, parsed, tryTMDB); meta != nil && fallback != nil {
 			if err := s.Catalog.UpsertEnhMediaMeta(ctx, meta); err != nil {
 				result.Error = err.Error()
