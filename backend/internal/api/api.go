@@ -389,6 +389,7 @@ func (s *Server) RegisterAdminRoutes(r chi.Router) {
 	r.Put("/enh/settings", s.handleEnhPutSettings)
 	r.With(applog.QuietRequestLog).Get("/enh/pending", s.handleEnhPending)
 	r.With(applog.QuietRequestLog).Get("/enh/tmdb/search", s.handleEnhTMDBFrontSearch)
+	r.With(applog.QuietRequestLog).Get("/enh/douban/search", s.handleEnhDoubanSearch)
 	r.Post("/enh/scrape/batch", s.handleEnhScrapeBatch)
 	r.Put("/enh/media/{videoId}/bind", s.handleEnhBindMedia)
 	r.Delete("/enh/media/{videoId}/bind", s.handleEnhUnbindMedia)

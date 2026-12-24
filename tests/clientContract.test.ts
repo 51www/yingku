@@ -314,6 +314,7 @@ test("SDK runtime requests match OpenAPI operations in both directions", async (
   await enh.getSettings();
   await enh.updateSettings({ tmdbLanguage: "zh-CN", danmakuDefaultOn: true });
   await enh.listPending();
+  await enh.searchDouban("地球脉动");
   await enh.searchTMDB({ q: "Dune", type: "tv" });
   await enh.scrapeBatch({ scope: "pending", limit: 5 });
   await enh.bindMedia("v1", { tmdbId: 1, mediaType: "tv", season: 1, episode: 1 });

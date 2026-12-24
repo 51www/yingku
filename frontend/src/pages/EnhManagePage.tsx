@@ -4,9 +4,9 @@ import {
   fetchEnhPending,
   fetchEnhSettings,
   scrapeEnhBatch,
-  searchTMDB,
+  searchDouban,
   updateEnhSettings,
-  type EnhCandidate,
+  type EnhDoubanCandidate,
   type EnhPendingItem,
   type EnhSettings,
 } from "@/lib/enhApi";
@@ -21,9 +21,7 @@ export default function EnhManagePage() {
   const [query, setQuery] = useState("");
   const [searchYear, setSearchYear] = useState("");
   const [searchType, setSearchType] = useState("all");
-  const [candidates, setCandidates] = useState<EnhCandidate[]>([]);
-  const [tmdbKey, setTmdbKey] = useState("");
-  const [tmdbApiBase, setTmdbApiBase] = useState("https://api.themoviedb.org");
+  const [candidates, setCandidates] = useState<EnhDoubanCandidate[]>([]);
   const [logvarUrl, setLogvarUrl] = useState("");
   const [logvarToken, setLogvarToken] = useState("");
   const [pansouUrl, setPansouUrl] = useState("");
@@ -43,7 +41,6 @@ export default function EnhManagePage() {
     fetchEnhSettings()
       .then((data) => {
         setSettings(data);
-        setTmdbApiBase(data.tmdbApiBase || "https://api.themoviedb.org");
         setLogvarUrl(data.logvarBaseUrl);
         setPansouUrl(data.pansouBaseUrl || "");
         setPansouSharecode(data.pansouSharecode || "");
@@ -57,7 +54,14 @@ export default function EnhManagePage() {
     setBusy(true);
     try {
       const y = Number(searchYear);
-      setCandidates(await searchTMDB(q.trim(), { year: Number.isFinite(y) && y > 0 ? y : undefined, type: searchType }));
+      const items = await searchDouban(q.trim());
+      setCandidates(
+        items.filter((item) => {
+          if (searchType !== "all" && item.mediaType !== searchType) return false;
+          if (Number.isFinite(y) && y > 0 && item.year > 0 && item.year !== y) return false;
+          return true;
+        })
+      );
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "搜索失败");
     } finally {
@@ -73,15 +77,13 @@ export default function EnhManagePage() {
     void runSearch(initial);
   }
 
-  async function choose(candidate: EnhCandidate) {
+  async function choose(candidate: EnhDoubanCandidate) {
     if (!active) return;
     setBusy(true);
     try {
       await bindEnhMedia(active.videoId, {
-        tmdbId: candidate.tmdbId,
+        doubanId: candidate.doubanId,
         mediaType: candidate.mediaType,
-        season: candidate.mediaType === "tv" ? 1 : 0,
-        episode: candidate.mediaType === "tv" ? 1 : 0,
       });
       setMessage(`已绑定《${candidate.title}》`);
       setActive(null);
@@ -116,12 +118,9 @@ export default function EnhManagePage() {
         pansouSharecode: pansouSharecode.trim(),
         pansouTargetDir: pansouTargetDir.trim() || "影库资源",
       };
-      if (tmdbKey.trim()) payload.tmdbApiKey = tmdbKey.trim();
-      payload.tmdbApiBase = tmdbApiBase.trim() || "https://api.themoviedb.org";
       if (logvarToken.trim()) payload.logvarToken = logvarToken.trim();
       const updated = await updateEnhSettings(payload);
       setSettings(updated);
-      setTmdbKey("");
       setLogvarToken("");
       setMessage("设置已保存");
     } catch (err) {
@@ -175,25 +174,10 @@ export default function EnhManagePage() {
           <aside>
             <section className="enh-panel">
               <h2>刮削与弹幕</h2>
-              <label className="enh-field">
-                <span>TMDB API Key（可选，留空则仅用豆瓣刮削）{settings?.tmdbApiKeySet ? "（已设置）" : ""}</span>
-                <input
-                  type="password"
-                  className="enh-input"
-                  placeholder={settings?.tmdbApiKeySet ? "留空保持不变" : "留空即仅用豆瓣，无需 TMDB"}
-                  value={tmdbKey}
-                  onChange={(event) => setTmdbKey(event.target.value)}
-                />
-              </label>
-              <label className="enh-field">
-                <span>TMDB API 地址（服务器无法直连时可填镜像/反代）</span>
-                <input
-                  className="enh-input"
-                  placeholder="https://api.themoviedb.org"
-                  value={tmdbApiBase}
-                  onChange={(event) => setTmdbApiBase(event.target.value)}
-                />
-              </label>
+              <div className="enh-field">
+                <span>元数据刮削</span>
+                <div className="enh-pending__meta">使用豆瓣，无需配置 TMDB</div>
+              </div>
               <label className="enh-field">
                 <span>LogVar 地址</span>
                 <input
@@ -231,7 +215,7 @@ export default function EnhManagePage() {
               <div className="enh-modal__search">
                 <input
                   className="enh-input"
-                  placeholder="片名 / IMDb tt... / TMDB ID"
+                  placeholder="输入片名搜索豆瓣"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   onKeyDown={(event) => { if (event.key === "Enter") void runSearch(query); }}
@@ -253,14 +237,15 @@ export default function EnhManagePage() {
                 />
               </div>
               {candidates.map((candidate) => (
-                <button type="button" className="enh-candidate" key={`${candidate.mediaType}-${candidate.tmdbId}`} onClick={() => void choose(candidate)}>
+                <button type="button" className="enh-candidate" key={candidate.doubanId} onClick={() => void choose(candidate)}>
                   <div className="enh-candidate__poster">
                     {candidate.posterUrl ? <img src={candidate.posterUrl} alt="" /> : null}
                   </div>
                   <div>
                     <div className="enh-candidate__title">{candidate.title}</div>
                     <div className="enh-candidate__sub">
-                      {candidate.year} · {candidate.mediaType === "tv" ? "剧集" : "电影"} · ★ {candidate.voteAverage.toFixed(1)}
+                      {candidate.year > 0 ? `${candidate.year} · ` : ""}{candidate.mediaType === "tv" ? "剧集" : "电影"}
+                      {candidate.voteAverage > 0 ? ` · ★ ${candidate.voteAverage.toFixed(1)}` : ""}
                     </div>
                   </div>
                 </button>

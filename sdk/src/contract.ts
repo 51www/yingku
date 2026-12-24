@@ -593,7 +593,8 @@ export type Schemas = {
     mergeVideoId: string;
   };
   enhBindRequest: {
-    tmdbId: number;
+    doubanId?: string;
+    tmdbId?: number;
     mediaType: string;
     season?: number;
     episode?: number;
@@ -696,6 +697,15 @@ export type Schemas = {
     label: string;
     total: number;
     items: Schemas["enhDiscoverItem"][];
+  };
+  enhDoubanCandidate: {
+    doubanId: string;
+    mediaType: string;
+    title: string;
+    originalTitle: string;
+    year: number;
+    posterUrl: string;
+    voteAverage: number;
   };
   enhFolderDrive: {
     id: string;

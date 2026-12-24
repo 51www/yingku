@@ -3146,6 +3146,50 @@
         }
       }
     },
+    "/admin/api/enh/douban/search": {
+      "get": {
+        "operationId": "get_admin_api_enh_douban_search",
+        "summary": "Search Douban Candidates",
+        "tags": [
+          "Management"
+        ],
+        "x-role": "admin",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/enhDoubanCandidate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/api/enh/settings": {
       "get": {
         "operationId": "get_admin_api_enh_settings",
@@ -15137,6 +15181,41 @@
           "popularity"
         ]
       },
+      "enhDoubanCandidate": {
+        "type": "object",
+        "properties": {
+          "doubanId": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "originalTitle": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "posterUrl": {
+            "type": "string"
+          },
+          "voteAverage": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "doubanId",
+          "mediaType",
+          "title",
+          "originalTitle",
+          "year",
+          "posterUrl",
+          "voteAverage"
+        ]
+      },
       "enhScrapeRequest": {
         "type": "object",
         "properties": {
@@ -15214,6 +15293,9 @@
       "enhBindRequest": {
         "type": "object",
         "properties": {
+          "doubanId": {
+            "type": "string"
+          },
           "tmdbId": {
             "type": "integer"
           },
@@ -15228,7 +15310,6 @@
           }
         },
         "required": [
-          "tmdbId",
           "mediaType"
         ]
       },

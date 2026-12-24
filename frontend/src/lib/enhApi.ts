@@ -58,6 +58,16 @@ export type EnhCandidate = {
   popularity: number;
 };
 
+export type EnhDoubanCandidate = {
+  doubanId: string;
+  mediaType: string;
+  title: string;
+  originalTitle: string;
+  year: number;
+  posterUrl: string;
+  voteAverage: number;
+};
+
 export type EnhScrapeResponse = {
   results: Array<{ videoId: string; status: string; title: string; tmdbId: number; score: number; error?: string }>;
   total: number;
@@ -159,6 +169,9 @@ export function fetchEnhPending(): Promise<EnhPendingItem[]> {
   return getJSON<EnhPendingItem[]>("/admin/api/enh/pending");
 }
 
+export function searchDouban(q: string): Promise<EnhDoubanCandidate[]> {
+  return getJSON<EnhDoubanCandidate[]>("/admin/api/enh/douban/search?q=" + encodeURIComponent(q));
+}
 export function searchTMDB(q: string, opts?: { year?: number; type?: string }): Promise<EnhCandidate[]> {
   const params = new URLSearchParams({ q });
   if (opts?.year) params.set("year", String(opts.year));
@@ -176,7 +189,7 @@ export function scrapeEnhBatch(scope: string, limit = 50): Promise<EnhScrapeResp
 
 export function bindEnhMedia(
   videoId: string,
-  body: { tmdbId: number; mediaType: string; season?: number; episode?: number }
+  body: { doubanId?: string; tmdbId?: number; mediaType: string; season?: number; episode?: number }
 ): Promise<{ ok: boolean }> {
   return getJSON<{ ok: boolean }>("/admin/api/enh/media/" + encodeURIComponent(videoId) + "/bind", {
     method: "PUT",

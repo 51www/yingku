@@ -182,7 +182,9 @@ func doubanTMDBQueries(parsed ParsedName, subject *DoubanSubject) []string {
 	return out
 }
 
-func doubanMetaFromSubject(src catalog.EnhVideoSource, parsed ParsedName, subject *DoubanSubject, score float64) *catalog.EnhMediaMeta {
+// DoubanMetaFromSubject builds media metadata from a resolved Douban subject.
+// It is shared by automatic scraping and manual bindings.
+func DoubanMetaFromSubject(src catalog.EnhVideoSource, parsed ParsedName, subject *DoubanSubject, score float64) *catalog.EnhMediaMeta {
 	mediaType := "movie"
 	if parsed.IsTV || subject.IsTV || strings.EqualFold(subject.Type, "tv") {
 		mediaType = "tv"
@@ -423,7 +425,7 @@ func (s *Scraper) scrapeWithDouban(ctx context.Context, src catalog.EnhVideoSour
 		s.doubanSubjectCache.Store(best.ID, fetched)
 		subject = fetched
 	}
-	meta := doubanMetaFromSubject(src, parsed, subject, score)
+	meta := DoubanMetaFromSubject(src, parsed, subject, score)
 	if tryTMDB {
 		s.enrichFromTMDBByAlias(ctx, meta, parsed, subject)
 	}

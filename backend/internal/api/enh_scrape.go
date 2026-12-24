@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -39,6 +41,16 @@ type enhCandidateDTO struct {
 	Popularity    float64 `json:"popularity"`
 }
 
+type enhDoubanCandidateDTO struct {
+	DoubanID      string  `json:"doubanId"`
+	MediaType     string  `json:"mediaType"`
+	Title         string  `json:"title"`
+	OriginalTitle string  `json:"originalTitle"`
+	Year          int     `json:"year"`
+	PosterURL     string  `json:"posterUrl"`
+	VoteAverage   float64 `json:"voteAverage"`
+}
+
 type enhScrapeRequest struct {
 	Scope   string `json:"scope"`
 	VideoID string `json:"videoId"`
@@ -63,6 +75,7 @@ type enhScrapeResponse struct {
 }
 
 type enhBindRequest struct {
+	DoubanID  string `json:"doubanId"`
 	TMDBID    int    `json:"tmdbId"`
 	MediaType string `json:"mediaType"`
 	Season    int    `json:"season"`
@@ -192,6 +205,42 @@ func (s *Server) handleEnhTMDBFrontSearch(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, out)
 }
 
+func (s *Server) handleEnhDoubanSearch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if s.enhDisabled(w, r) {
+		return
+	}
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		writeErr(w, r, http.StatusBadRequest, errors.New("q is required"))
+		return
+	}
+	ctx, cancel := contextWithTimeout(r, 8*time.Second)
+	defer cancel()
+	items, err := enh.NewDoubanClient().Search(ctx, query)
+	if err != nil {
+		writeServiceUnavailable(w, r, "search douban", err)
+		return
+	}
+	out := make([]enhDoubanCandidateDTO, 0, len(items))
+	for _, item := range items {
+		mediaType := "movie"
+		if strings.EqualFold(strings.TrimSpace(item.Type), "tv") || strings.TrimSpace(item.Episode) != "" {
+			mediaType = "tv"
+		}
+		year, _ := strconv.Atoi(strings.TrimSpace(item.Year))
+		poster := ""
+		if strings.TrimSpace(item.PosterURL) != "" {
+			poster = "/api/enh/poster?u=" + url.QueryEscape(item.PosterURL)
+		}
+		out = append(out, enhDoubanCandidateDTO{
+			DoubanID: item.ID, MediaType: mediaType, Title: item.Title, OriginalTitle: item.SubTitle,
+			Year: year, PosterURL: poster,
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (s *Server) handleEnhScrapeBatch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if s.EnhanceEnabled != nil && !s.EnhanceEnabled() {
@@ -202,13 +251,6 @@ func (s *Server) handleEnhScrapeBatch(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeServiceUnavailable(w, r, "load enhancement settings", err)
 		return
-	}
-	// TMDB is optional: without an API key the scraper resolves metadata
-	// through Douban only. When a key is present but TMDB is unreachable the
-	// scraper cools down and falls back to Douban per item.
-	var client *enh.TMDBClient
-	if strings.TrimSpace(values.TMDBAPIKey) != "" {
-		client = enh.NewTMDBClient(values.TMDBAPIKey, values.TMDBAPIBase, values.TMDBLanguage, values.TMDBQPSLimit)
 	}
 	var req enhScrapeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -242,7 +284,8 @@ func (s *Server) handleEnhScrapeBatch(w http.ResponseWriter, r *http.Request) {
 			concurrency = n
 		}
 	}
-	scraper := &enh.Scraper{Catalog: s.Catalog, TMDB: client, Douban: enh.NewDoubanClient(), MinScore: values.ScrapeMinScore, Concurrency: concurrency}
+	// Scraping is Douban-only; TMDB is no longer contacted.
+	scraper := &enh.Scraper{Catalog: s.Catalog, Douban: enh.NewDoubanClient(), MinScore: values.ScrapeMinScore, Concurrency: concurrency}
 	results := scraper.ScrapeBatch(r.Context(), sources)
 	resp := enhScrapeResponse{Results: make([]enhScrapeResultDTO, 0, len(results)), Total: len(results)}
 	for _, item := range results {
@@ -266,6 +309,51 @@ func (s *Server) handleEnhBindMedia(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, http.StatusBadRequest, errors.New("videoId is required"))
 		return
 	}
+	var req enhBindRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, r, http.StatusBadRequest, err)
+		return
+	}
+	doubanID := strings.TrimSpace(req.DoubanID)
+	if doubanID == "" && (req.TMDBID <= 0 || (req.MediaType != "movie" && req.MediaType != "tv")) {
+		writeErr(w, r, http.StatusBadRequest, errors.New("doubanId or tmdbId and mediaType (movie|tv) are required"))
+		return
+	}
+	sources, _ := s.Catalog.EnhScrapeSources(r.Context(), "video", videoID, 1)
+	var src catalog.EnhVideoSource
+	if len(sources) > 0 {
+		src = sources[0]
+	} else {
+		src = catalog.EnhVideoSource{VideoID: videoID}
+	}
+	if doubanID != "" {
+		ctx, cancel := contextWithTimeout(r, 8*time.Second)
+		defer cancel()
+		subject, err := enh.NewDoubanClient().Subject(ctx, doubanID)
+		if err != nil || subject == nil {
+			writeErr(w, r, http.StatusBadGateway, errors.New("豆瓣条目加载失败"))
+			return
+		}
+		parsed := enh.ParseVideoSource(src.FileName, src.Title, src.DirPath)
+		meta := enh.DoubanMetaFromSubject(src, parsed, subject, 1)
+		meta.MatchStatus = "manual"
+		meta.MatchScore = 1
+		meta.Locked = true
+		if meta.MediaType == "tv" {
+			if req.Season > 0 && parsed.Season == 0 {
+				meta.Season = req.Season
+			}
+			if req.Episode > 0 && parsed.Episode == 0 {
+				meta.Episode = req.Episode
+			}
+		}
+		if err := s.Catalog.UpsertEnhMediaMeta(r.Context(), meta); err != nil {
+			writeServiceUnavailable(w, r, "save manual match", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, enhBindResultDTO{OK: true, VideoID: videoID, TMDBID: 0, MediaType: meta.MediaType, MatchStatus: "manual"})
+		return
+	}
 	client, _, err := s.enhTMDBClient(r)
 	if err != nil {
 		if strings.Contains(err.Error(), "not configured") {
@@ -273,15 +361,6 @@ func (s *Server) handleEnhBindMedia(w http.ResponseWriter, r *http.Request) {
 		} else {
 			writeServiceUnavailable(w, r, "prepare tmdb client", err)
 		}
-		return
-	}
-	var req enhBindRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, r, http.StatusBadRequest, err)
-		return
-	}
-	if req.TMDBID <= 0 || (req.MediaType != "movie" && req.MediaType != "tv") {
-		writeErr(w, r, http.StatusBadRequest, errors.New("tmdbId and mediaType (movie|tv) are required"))
 		return
 	}
 	var details enh.TMDBDetails
@@ -293,13 +372,6 @@ func (s *Server) handleEnhBindMedia(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeEnhTMDBFailure(w, r, "load tmdb details", err)
 		return
-	}
-	sources, _ := s.Catalog.EnhScrapeSources(r.Context(), "video", videoID, 1)
-	var src catalog.EnhVideoSource
-	if len(sources) > 0 {
-		src = sources[0]
-	} else {
-		src = catalog.EnhVideoSource{VideoID: videoID}
 	}
 	genresJSON := "[]"
 	if data, err := json.Marshal(details.Genres); err == nil {

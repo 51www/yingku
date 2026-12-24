@@ -6,6 +6,7 @@ export type EnhSettings = Schema<"enhSettings">;
 export type EnhSettingsUpdate = Schema<"enhSettingsUpdate">;
 export type EnhPendingItem = Schema<"enhPendingItem">;
 export type EnhCandidate = Schema<"enhCandidate">;
+export type EnhDoubanCandidate = Schema<"enhDoubanCandidate">;
 export type EnhScrapeRequest = Schema<"enhScrapeRequest">;
 export type EnhScrapeResponse = Schema<"enhScrapeResponse">;
 export type EnhBindRequest = Schema<"enhBindRequest">;
@@ -93,6 +94,8 @@ export function createEnhClient(http: Transport) {
     updateSettings: (body: EnhSettingsUpdate) =>
       http.request<EnhSettings>("/admin/api/enh/settings", { method: "PUT", body: JSON.stringify(body) }),
     listPending: () => http.request<EnhPendingItem[]>("/admin/api/enh/pending"),
+    searchDouban: (q: string) =>
+      http.request<EnhDoubanCandidate[]>("/admin/api/enh/douban/search?q=" + encodeURIComponent(q)),
     searchTMDB: (params: { q: string; year?: number; type?: string }) => {
       const query = new URLSearchParams({ q: params.q });
       if (params.year) query.set("year", String(params.year));
