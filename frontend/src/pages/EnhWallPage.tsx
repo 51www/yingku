@@ -108,9 +108,9 @@ export default function EnhWallPage() {
         <div className="enh-manage__head enh-wall-head">
           <div>
             <h1>我的片单</h1>
-            <p>二次元玻璃放映厅 · 每一格都是你的收藏</p>
+            <p>你的私人放映厅 · 收藏永不散场</p>
           </div>
-          <span className="enh-wall-head__count">✦ 共 {total} 部</span>
+          <span className="enh-wall-head__count">共 {total} 部</span>
         </div>
         {continueItems.length > 0 && (
           <section className="enh-continue">
@@ -186,6 +186,11 @@ export default function EnhWallPage() {
           <div className="enh-empty">
             <strong>这里还没有影片</strong>
             <span>添加网盘并完成扫描后，匹配到的影片会出现在这里。</span>
+          </div>
+        ) : items.length === 0 && loading ? (
+          <div className="enh-empty">
+            <strong>正在整理你的片单…</strong>
+            <span>稍等片刻，影片正在抵达。</span>
           </div>
         ) : (
           <div className="enh-grid">
