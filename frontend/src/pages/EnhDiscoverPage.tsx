@@ -72,7 +72,7 @@ export default function EnhDiscoverPage() {
                   <div className="enh-disc-title" title={item.title}>{item.title}</div>
                   <div className="enh-disc-meta">{[item.year, item.type === "tv" ? "剧集" : "电影"].filter(Boolean).join(" · ")}</div>
                   <div className="enh-disc-actions">
-                    <Link className="enh-btn enh-btn--primary enh-btn--sm" to={`/wall/search?q=${encodeURIComponent(item.title)}`}>搜夸克资源</Link>
+                    <Link className="enh-btn enh-btn--primary enh-btn--sm" to={`/wall/search?q=${encodeURIComponent(item.title)}`}>找资源</Link>
                     <a className="enh-btn enh-btn--ghost enh-btn--sm" href={`https://movie.douban.com/subject/${item.id}/`} target="_blank" rel="noreferrer">豆瓣</a>
                   </div>
                 </div>
