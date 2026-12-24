@@ -58,3 +58,80 @@ func TestScrapeVideoAutoAndPending(t *testing.T) {
 		t.Fatalf("pending = %+v err=%v", pending, err)
 	}
 }
+
+func TestScrapeVideoDoubanFallback(t *testing.T) {
+	tmdbServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/3/search/tv", "/3/search/movie":
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(tmdbServer.Close)
+	doubanServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/suggest":
+			_ = json.NewEncoder(w).Encode([]map[string]any{{
+				"id": "26694967", "title": "航拍中国 第一季", "sub_title": "航拍中国 第一季",
+				"year": "2017", "type": "tv", "episode": "6",
+			}})
+		case "/rexxar/api/v2/movie/26694967":
+			http.NotFound(w, r)
+		case "/rexxar/api/v2/tv/26694967":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id": "26694967", "title": "航拍中国 第一季", "year": "2017", "type": "tv", "is_tv": true,
+				"aka": []string{"Aerial China Season 1"}, "genres": []string{"纪录片"},
+				"intro": "空中视角俯瞰中国", "cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p1.jpg",
+				"rating": map[string]any{"value": 9.1, "count": 50131},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(doubanServer.Close)
+
+	cat, err := catalog.Open(filepath.Join(t.TempDir(), "scrape-douban.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cat.Close() })
+	client := NewTMDBClient("test-token", tmdbServer.URL, "zh-CN", 10)
+	client.sleep = func(ctx context.Context, d time.Duration) error { return nil }
+	douban := NewDoubanClient()
+	douban.baseURL = doubanServer.URL + "/rexxar/api/v2"
+	douban.suggestURL = doubanServer.URL + "/suggest"
+	scraper := &Scraper{Catalog: cat, TMDB: client, Douban: douban, MinScore: 0.6}
+
+	res := scraper.ScrapeVideo(context.Background(), catalog.EnhVideoSource{
+		VideoID: "q:1", DriveID: "q", FileName: "航拍中国.S01E02.1080p.mkv", DirPath: "纪录片/航拍中国",
+	})
+	if res.Status != "auto" || res.Title != "航拍中国" || res.TMDBID != 0 {
+		t.Fatalf("douban scrape result = %+v", res)
+	}
+	meta, err := cat.GetEnhMediaMeta(context.Background(), "q:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.MediaType != "tv" || meta.TitleCN != "航拍中国" || meta.TitleOriginal != "Aerial China Season 1" ||
+		meta.Year != 2017 || meta.Season != 1 || meta.Episode != 2 || meta.MatchStatus != "auto" || meta.TMDBID != 0 {
+		t.Fatalf("douban meta = %+v", meta)
+	}
+	if meta.PosterPath != "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p1.jpg" ||
+		meta.VoteAverage != 9.1 || meta.GenresJSON != `["纪录片"]` || meta.Overview != "空中视角俯瞰中国" {
+		t.Fatalf("douban meta fields = %+v", meta)
+	}
+	pending, err := cat.ListEnhPending(context.Background(), 20)
+	if err != nil || len(pending) != 0 {
+		t.Fatalf("douban match should not stay pending: %+v err=%v", pending, err)
+	}
+
+	res = scraper.ScrapeVideo(context.Background(), catalog.EnhVideoSource{VideoID: "q:2", DriveID: "q", FileName: "Totally.Unknown.Film.1999.mkv"})
+	if res.Status != "failed" && res.Status != "pending" {
+		t.Fatalf("unmatched result = %+v", res)
+	}
+	pending, err = cat.ListEnhPending(context.Background(), 20)
+	if err != nil || len(pending) != 1 || pending[0].VideoID != "q:2" {
+		t.Fatalf("unmatched pending = %+v err=%v", pending, err)
+	}
+}

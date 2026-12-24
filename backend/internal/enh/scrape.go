@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/nianzhibai/91/backend/internal/catalog"
 )
@@ -15,8 +16,13 @@ import (
 type Scraper struct {
 	Catalog     *catalog.Catalog
 	TMDB        *TMDBClient
+	Douban      *DoubanClient
 	MinScore    float64
 	Concurrency int
+
+	doubanMu        sync.Mutex
+	doubanFailures  int
+	doubanCooldown  time.Time
 }
 
 // ScrapeResult is the outcome of scraping one video.
@@ -129,6 +135,17 @@ func (s *Scraper) ScrapeVideo(ctx context.Context, src catalog.EnhVideoSource) S
 	}
 	parsed := ParseVideoSource(fileName, src.Title, src.DirPath)
 	candidates, searchErrs := s.searchCandidates(ctx, parsed)
+	best, score, matched := BestCandidate(parsed, candidates, s.MinScore)
+	if !matched {
+		tryTMDB := len(searchErrs) == 0 || len(candidates) > 0
+		if meta, fallback := s.scrapeWithDouban(ctx, src, parsed, tryTMDB); meta != nil && fallback != nil {
+			if err := s.Catalog.UpsertEnhMediaMeta(ctx, meta); err != nil {
+				result.Error = err.Error()
+				return result
+			}
+			return *fallback
+		}
+	}
 	if len(candidates) == 0 {
 		meta := &catalog.EnhMediaMeta{
 			VideoID: src.VideoID, FilePath: src.FileName, StorageID: src.DriveID,
@@ -144,7 +161,6 @@ func (s *Scraper) ScrapeVideo(ctx context.Context, src catalog.EnhVideoSource) S
 		result.Title = parsed.Query
 		return result
 	}
-	best, score, matched := BestCandidate(parsed, candidates, s.MinScore)
 	result.TMDBID = best.TMDBID
 	result.Score = score
 	result.Title = best.Title

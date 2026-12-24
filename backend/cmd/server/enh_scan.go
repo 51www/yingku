@@ -51,8 +51,8 @@ func (a *App) queueEnhanceScrapeAfterScan(driveID string) {
 		if len(filtered) == 0 {
 			return
 		}
-		client := enh.NewTMDBClient(values.TMDBAPIKey, "", values.TMDBLanguage, values.TMDBQPSLimit)
-		scraper := &enh.Scraper{Catalog: a.cat, TMDB: client, MinScore: values.ScrapeMinScore, Concurrency: a.cfg.Enhance.WorkerConcurrency}
+		client := enh.NewTMDBClient(values.TMDBAPIKey, values.TMDBAPIBase, values.TMDBLanguage, values.TMDBQPSLimit)
+		scraper := &enh.Scraper{Catalog: a.cat, TMDB: client, Douban: enh.NewDoubanClient(), MinScore: values.ScrapeMinScore, Concurrency: a.cfg.Enhance.WorkerConcurrency}
 		results := scraper.ScrapeBatch(ctx, filtered)
 		applog.Info(ctx, "enhancement scrape after scan finished", "component", applog.ComponentScan, "driveId", driveID, "summary", enh.FormatScrapeSummary(results))
 	}()

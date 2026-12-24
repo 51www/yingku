@@ -350,6 +350,10 @@ func TMDBImageURL(base, size, path string) string {
 	if path == "" {
 		return ""
 	}
+	lower := strings.ToLower(path)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+		return path
+	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
 	if base == "" {
 		base = "https://image.tmdb.org/t/p"

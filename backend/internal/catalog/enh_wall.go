@@ -93,13 +93,12 @@ func normalizeWallDir(driveID, dirPath string) string {
 }
 
 func wallRowPending(r enhWallRow) bool {
-	if r.TMDBID <= 0 && r.MatchStatus != "manual" {
-		return true
-	}
-	if r.Locked {
+	// "auto" also covers Douban-matched rows (TMDB id stays 0) and
+	// "manual" covers explicit user binds; both count as matched.
+	if r.Locked || r.MatchStatus == "manual" || r.MatchStatus == "auto" {
 		return false
 	}
-	return r.MatchStatus == "pending" || r.MatchStatus == "failed" || r.MatchStatus == ""
+	return true
 }
 
 // ListEnhWall returns poster-wall cards. Matched series merge by tmdb_id;

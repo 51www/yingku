@@ -239,7 +239,7 @@ func (s *Server) handleEnhScrapeBatch(w http.ResponseWriter, r *http.Request) {
 			concurrency = n
 		}
 	}
-	scraper := &enh.Scraper{Catalog: s.Catalog, TMDB: client, MinScore: values.ScrapeMinScore, Concurrency: concurrency}
+	scraper := &enh.Scraper{Catalog: s.Catalog, TMDB: client, Douban: enh.NewDoubanClient(), MinScore: values.ScrapeMinScore, Concurrency: concurrency}
 	results := scraper.ScrapeBatch(r.Context(), sources)
 	resp := enhScrapeResponse{Results: make([]enhScrapeResultDTO, 0, len(results)), Total: len(results)}
 	for _, item := range results {

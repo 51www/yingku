@@ -18,6 +18,7 @@ type DoubanCandidate struct {
 	SubTitle  string
 	Year      string
 	Type      string
+	Episode   string
 	PosterURL string
 }
 
@@ -34,14 +35,24 @@ type DoubanSubject struct {
 	Intro         string
 	PosterURL     string
 	URL           string
+	Type          string
+	IsTV          bool
+	EpisodesCount int
+	Aka           []string
 }
 
 type DoubanClient struct {
 	httpClient *http.Client
+	baseURL    string
+	suggestURL string
 }
 
 func NewDoubanClient() *DoubanClient {
-	return &DoubanClient{httpClient: &http.Client{Timeout: 3 * time.Second}}
+	return &DoubanClient{
+		httpClient: &http.Client{Timeout: 3 * time.Second},
+		baseURL:    "https://m.douban.com/rexxar/api/v2",
+		suggestURL: "https://movie.douban.com/j/subject_suggest",
+	}
 }
 
 func (c *DoubanClient) get(ctx context.Context, endpoint, referer string) ([]byte, error) {
@@ -71,7 +82,11 @@ func (c *DoubanClient) get(ctx context.Context, endpoint, referer string) ([]byt
 func (c *DoubanClient) Search(ctx context.Context, query string) ([]DoubanCandidate, error) {
 	params := url.Values{}
 	params.Set("q", strings.TrimSpace(query))
-	endpoint := "https://movie.douban.com/j/subject_suggest?" + params.Encode()
+	suggestURL := c.suggestURL
+	if suggestURL == "" {
+		suggestURL = "https://movie.douban.com/j/subject_suggest"
+	}
+	endpoint := suggestURL + "?" + params.Encode()
 	body, err := c.get(ctx, endpoint, "https://movie.douban.com/")
 	if err != nil {
 		return nil, err
@@ -82,6 +97,7 @@ func (c *DoubanClient) Search(ctx context.Context, query string) ([]DoubanCandid
 		SubTitle string `json:"sub_title"`
 		Year     string `json:"year"`
 		Type     string `json:"type"`
+		Episode  string `json:"episode"`
 		Img      string `json:"img"`
 	}
 	if err := json.Unmarshal(body, &raw); err != nil {
@@ -92,25 +108,37 @@ func (c *DoubanClient) Search(ctx context.Context, query string) ([]DoubanCandid
 		if item.ID == "" {
 			continue
 		}
-		out = append(out, DoubanCandidate{ID: item.ID, Title: item.Title, SubTitle: item.SubTitle, Year: item.Year, Type: item.Type, PosterURL: item.Img})
+		out = append(out, DoubanCandidate{ID: item.ID, Title: item.Title, SubTitle: item.SubTitle, Year: item.Year, Type: item.Type, Episode: item.Episode, PosterURL: item.Img})
 	}
 	return out, nil
 }
 
 func (c *DoubanClient) Subject(ctx context.Context, id string) (*DoubanSubject, error) {
-	endpoint := "https://m.douban.com/rexxar/api/v2/movie/" + url.PathEscape(strings.TrimSpace(id))
-	body, err := c.get(ctx, endpoint, "https://m.douban.com/")
+	base := strings.TrimRight(c.baseURL, "/")
+	if base == "" {
+		base = "https://m.douban.com/rexxar/api/v2"
+	}
+	id = url.PathEscape(strings.TrimSpace(id))
+	body, err := c.get(ctx, base+"/movie/"+id, "https://m.douban.com/")
 	if err != nil {
-		return nil, err
+		// TV and variety entries live under /tv/ on Douban.
+		body, err = c.get(ctx, base+"/tv/"+id, "https://m.douban.com/")
+		if err != nil {
+			return nil, err
+		}
 	}
 	var raw struct {
-		ID            string `json:"id"`
-		Title         string `json:"title"`
-		OriginalTitle string `json:"original_title"`
-		Year          string `json:"year"`
-		Intro         string `json:"intro"`
-		CoverURL      string `json:"cover_url"`
-		URL           string `json:"url"`
+		ID            string   `json:"id"`
+		Title         string   `json:"title"`
+		OriginalTitle string   `json:"original_title"`
+		Year          string   `json:"year"`
+		Type          string   `json:"type"`
+		IsTV          bool     `json:"is_tv"`
+		EpisodesCount int      `json:"episodes_count"`
+		Aka           []string `json:"aka"`
+		Intro         string   `json:"intro"`
+		CoverURL      string   `json:"cover_url"`
+		URL           string   `json:"url"`
 		Rating        struct {
 			Value float64 `json:"value"`
 			Count int     `json:"count"`
@@ -134,6 +162,7 @@ func (c *DoubanClient) Subject(ctx context.Context, id string) (*DoubanSubject, 
 		ID: raw.ID, Title: raw.Title, OriginalTitle: raw.OriginalTitle, Year: raw.Year,
 		Rating: raw.Rating.Value, RatingCount: raw.Rating.Count, Genres: raw.Genres,
 		Intro: strings.TrimSpace(raw.Intro), PosterURL: raw.CoverURL, URL: raw.URL,
+		Type: raw.Type, IsTV: raw.IsTV || raw.Type == "tv", EpisodesCount: raw.EpisodesCount, Aka: raw.Aka,
 	}
 	if subject.ID == "" {
 		subject.ID = id
@@ -154,10 +183,6 @@ func (c *DoubanClient) Subject(ctx context.Context, id string) (*DoubanSubject, 
 		if strings.TrimSpace(a.Name) != "" {
 			subject.Actors = append(subject.Actors, a.Name)
 		}
-	}
-	if subject.Year == "" {
-		// Some payloads only expose year inside card_subtitle.
-		subject.Year = ""
 	}
 	subject.RatingCount = int(float64(subject.RatingCount))
 	_ = strconv.Itoa
