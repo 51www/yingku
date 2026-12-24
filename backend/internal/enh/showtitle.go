@@ -8,13 +8,14 @@ import (
 )
 
 var (
-	reShowOrderPrefix = regexp.MustCompile("^\\s*0*\\d{1,2}\\s*[.、_:：-]\\s*")
-	reShowSeasonEN    = regexp.MustCompile("(?i)(?:[\\s._-]+)(?:season[\\s._-]*(\\d{1,2})|s(\\d{1,2}))\\s*$")
-	rePureSeasonCN    = regexp.MustCompile("^第\\s*[0-9一二三四五六七八九十两]+\\s*季$")
-	rePureSeasonEN    = regexp.MustCompile("(?i)^(?:season[\\s._-]*\\d{1,2}|s\\d{1,2})$")
-	reBracketShow     = regexp.MustCompile("《([^》]{1,80})》|「([^」]{1,80})」|『([^』]{1,80})』")
-	reAngleStrip      = regexp.MustCompile("[《》「」『』]")
+	reShowOrderPrefix  = regexp.MustCompile("^\\s*0*\\d{1,2}\\s*[.、_:：-]\\s*")
+	reShowSeasonEN     = regexp.MustCompile("(?i)(?:[\\s._-]+)(?:season[\\s._-]*(\\d{1,2})|s(\\d{1,2}))\\s*$")
+	rePureSeasonCN     = regexp.MustCompile("^第\\s*[0-9一二三四五六七八九十两]+\\s*季$")
+	rePureSeasonEN     = regexp.MustCompile("(?i)^(?:season[\\s._-]*\\d{1,2}|s\\d{1,2})$")
+	reBracketShow      = regexp.MustCompile("《([^》]{1,80})》|「([^」]{1,80})」|『([^』]{1,80})』")
+	reAngleStrip       = regexp.MustCompile("[《》「」『』]")
 	reEpisodeCountHint = regexp.MustCompile("(?:全|共)?\\s*\\d+\\s*集")
+	reTrailingEpisode  = regexp.MustCompile("^0*(\\d{1,3})$")
 )
 
 var genericShowDirs = map[string]bool{
@@ -217,9 +218,51 @@ func ShowTitleFromFileName(fileName string) string {
 	return ""
 }
 
+// episodeNumberFromShowFile extracts a trailing episode number from files such
+// as "走向共和02.mp4" that follow the show-name naming convention but are
+// missing the explicit SxxExx marker.
+func episodeNumberFromShowFile(fileName, showTitle string) int {
+	name := strings.TrimSpace(fileName)
+	show := strings.TrimSpace(showTitle)
+	if name == "" || show == "" {
+		return 0
+	}
+	if idx := strings.LastIndex(name, "."); idx > 0 {
+		ext := strings.ToLower(name[idx+1:])
+		if len(ext) >= 2 && len(ext) <= 5 && !strings.ContainsAny(ext, " /\\") {
+			if _, err := strconv.Atoi(ext); err != nil {
+				name = name[:idx]
+			}
+		}
+	}
+	name = strings.TrimSpace(reShowOrderPrefix.ReplaceAllString(name, ""))
+	if len(name) < len(show) || !strings.EqualFold(name[:len(show)], show) {
+		return 0
+	}
+	rest := strings.TrimSpace(name[len(show):])
+	rest = strings.Trim(rest, " ._-—:：、")
+	if rest == "" {
+		return 0
+	}
+	if m := reEpisodeCN.FindStringSubmatch(rest); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			return n
+		}
+	}
+	if m := reTrailingEpisode.FindStringSubmatch(rest); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 0
+}
+
 // ParseVideoSource chooses the TMDB search keyword for one library video. For
 // episode-like file names it prefers the show folder name over the per-episode
 // title, while still extracting season/episode numbers from the file name.
+// Canonical library naming is "剧名 (年份)/Season NN/剧名 SxxExx.ext"; the year
+// comes from the TMDB-based folder name and files without SxxExx still get an
+// episode number from a trailing numeric suffix.
 func ParseVideoSource(fileName, title, dirPath string) ParsedName {
 	parsed := ParseFileName(fileName)
 	if !parsed.IsTV && reEpisodeCountHint.MatchString(fileName+" "+dirPath) {
@@ -240,12 +283,19 @@ func ParseVideoSource(fileName, title, dirPath string) ParsedName {
 		showTitle = ShowTitleFromFileName(fileName)
 	}
 	if showTitle != "" {
+		// A Season NN directory is a strong series hint even when the file
+		// itself lacks SxxExx.
+		if !parsed.IsTV && dirSeason > 0 {
+			parsed.IsTV = true
+		}
 		if parsed.IsTV {
-			sameShow := TitleSimilarity(parsed.Query, showTitle) >= 0.8
+			if parsed.Episode == 0 {
+				if ep := episodeNumberFromShowFile(fileName, showTitle); ep > 0 {
+					parsed.Episode = ep
+				}
+			}
 			parsed.Query = showTitle
-			if !sameShow {
-				parsed.Year = dirYear
-			} else if parsed.Year == 0 && dirYear > 0 {
+			if dirYear > 0 {
 				parsed.Year = dirYear
 			}
 			if dirSeason > 0 {

@@ -49,7 +49,7 @@ type enhWallRow struct {
 	TitleOrigRaw string
 }
 
-var reWallSeasonDir = regexp.MustCompile(`第[0-9一二三四五六七八九十两]+季$`)
+var reWallSeasonDir = regexp.MustCompile(`(?i)^(?:第[0-9一二三四五六七八九十两]+季|season[\s._-]*\d{1,2}|s\d{1,2})$`)
 
 func normalizeWallTitle(value string) string {
 	var b strings.Builder

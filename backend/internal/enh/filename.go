@@ -122,6 +122,9 @@ func ParseFileName(fileName string) ParsedName {
 		if isChineseNoiseToken(trimmed) {
 			continue
 		}
+		if reEpisodeCountHint.MatchString(trimmed) && len([]rune(trimmed)) <= 8 {
+			continue
+		}
 		if trimmed == strconv.Itoa(out.Year) || trimmed == "S"+pad2(out.Season) || trimmed == "E"+pad2(out.Episode) {
 			continue
 		}

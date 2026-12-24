@@ -209,10 +209,16 @@ func doubanMetaFromSubject(src catalog.EnhVideoSource, parsed ParsedName, subjec
 	if original == "" && len(subject.Aka) > 0 {
 		original = strings.TrimSpace(subject.Aka[0])
 	}
+	// Prefer the TMDB-based year encoded in the library naming
+	// (片名 (年份)) over Douban's year when available.
+	year := parsed.Year
+	if year == 0 {
+		year = doubanYear(subject.Year)
+	}
 	meta := &catalog.EnhMediaMeta{
 		VideoID: src.VideoID, FilePath: src.FileName, StorageID: src.DriveID,
 		MediaType: mediaType, TMDBID: 0,
-		TitleCN: title, TitleOriginal: original, Year: doubanYear(subject.Year),
+		TitleCN: title, TitleOriginal: original, Year: year,
 		Overview: strings.TrimSpace(subject.Intro), PosterPath: strings.TrimSpace(subject.PosterURL),
 		VoteAverage: subject.Rating, GenresJSON: genresJSON,
 		MatchStatus: "auto", MatchScore: score,

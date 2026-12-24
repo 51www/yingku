@@ -13,6 +13,7 @@ func TestParseFileName(t *testing.T) {
 		{"movie year", "Interstellar (2014) 2160p UHD BluRay REMUX x265 10bit.mkv", ParsedName{Query: "Interstellar", Year: 2014}},
 		{"bracket tags", "[字幕组] 迷雾森林 EP06 [1080p][简繁中字].mp4", ParsedName{Query: "迷雾森林", Season: 1, Episode: 6, IsTV: true}},
 		{"season only", "The.Mist.Woods.S02.1080p.WEB-DL.mkv", ParsedName{Query: "The Mist Woods", Season: 2, IsTV: true}},
+		{"episode count and bilingual noise", "航拍中国 2017 4K 全6集.mp4", ParsedName{Query: "航拍中国", Year: 2017}},
 		{"dotted movie", "Amber_Sands_2021_1080p_x264_AAC.mp4", ParsedName{Query: "Amber Sands", Year: 2021}},
 	}
 	for _, tc := range cases {
@@ -79,6 +80,30 @@ func TestParseVideoSourceUsesShowFolderName(t *testing.T) {
 			"软体动物的秘密世界.mp4",
 			"纪录片/软体动物的秘密世界（普通话1集1080P超清）",
 			ParsedName{Query: "软体动物的秘密世界", Season: 1, IsTV: true},
+		},
+		{
+			"canonical show folder year and season directory",
+			"实习医生格蕾 S02E15.mkv",
+			"电视剧/实习医生格蕾 (2005)/Season 02",
+			ParsedName{Query: "实习医生格蕾", Year: 2005, Season: 2, Episode: 15, IsTV: true},
+		},
+		{
+			"missing SxxExx takes trailing episode and folder year",
+			"走向共和02.mp4",
+			"国产剧/走向共和 (2003)/Season 01",
+			ParsedName{Query: "走向共和", Year: 2003, Season: 1, Episode: 2, IsTV: true},
+		},
+		{
+			"canonical file ignores trailing release tags",
+			"实习医生格蕾 S02E15 1080p.BluRay.x265￡cXcY@FRDS.mkv",
+			"电视剧/实习医生格蕾 (2005)/Season 02",
+			ParsedName{Query: "实习医生格蕾", Year: 2005, Season: 2, Episode: 15, IsTV: true},
+		},
+		{
+			"season directory marks tv without season in file",
+			"航拍中国 S01E01.mkv",
+			"纪录片/航拍中国 (2017)/Season 01",
+			ParsedName{Query: "航拍中国", Year: 2017, Season: 1, Episode: 1, IsTV: true},
 		},
 		{
 			"movie keeps file title",

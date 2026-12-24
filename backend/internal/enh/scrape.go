@@ -20,9 +20,9 @@ type Scraper struct {
 	MinScore    float64
 	Concurrency int
 
-	doubanMu        sync.Mutex
-	doubanFailures  int
-	doubanCooldown  time.Time
+	doubanMu       sync.Mutex
+	doubanFailures int
+	doubanCooldown time.Time
 }
 
 // ScrapeResult is the outcome of scraping one video.

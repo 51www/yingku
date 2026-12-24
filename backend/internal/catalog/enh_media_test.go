@@ -80,3 +80,14 @@ func TestEnhWallGenreMatching(t *testing.T) {
 		}
 	}
 }
+
+func TestEnhWallNormalizesCanonicalSeasonDirs(t *testing.T) {
+	a := normalizeWallDir("quark", "电视剧/实习医生格蕾 (2005)/Season 01")
+	b := normalizeWallDir("quark", "电视剧/实习医生格蕾 (2005)/Season 02")
+	if a != b || a != "quark|电视剧/实习医生格蕾 (2005)" {
+		t.Fatalf("normalizeWallDir = %q / %q", a, b)
+	}
+	if got := normalizeWallDir("quark", "电视剧/地球脉动 (2006)/第二季"); got != "quark|电视剧/地球脉动 (2006)" {
+		t.Fatalf("legacy chinese season dir = %q", got)
+	}
+}

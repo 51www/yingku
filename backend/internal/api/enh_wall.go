@@ -11,7 +11,7 @@ import (
 	"github.com/nianzhibai/91/backend/internal/catalog"
 )
 
-var reSeasonSuffix = regexp.MustCompile("第[0-9一二三四五六七八九十]+季$|第[0-9]+季$")
+var reSeasonSuffix = regexp.MustCompile("(?i)(?:第[0-9一二三四五六七八九十两]+季|season[\\s._-]*\\d{1,2}|s\\d{1,2})$")
 
 type enhWallItemDTO struct {
 	VideoID       string  `json:"videoId"`
