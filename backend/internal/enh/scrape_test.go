@@ -151,3 +151,53 @@ func TestScrapeVideoDoubanFallback(t *testing.T) {
 		t.Fatalf("unmatched pending = %+v err=%v", pending, err)
 	}
 }
+
+func TestScrapeVideoDoubanEnglishTitleViaSearch(t *testing.T) {
+	doubanServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/rexxar/api/v2/search":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"subjects": map[string]any{"items": []map[string]any{
+					{"target_type": "movie", "target": map[string]any{
+						"id": "6533054", "title": "饥饿游戏3：嘲笑鸟(上)", "year": "2014",
+						"cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2199467907.jpg",
+					}},
+				}},
+			})
+		case "/rexxar/api/v2/movie/6533054":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id": "6533054", "title": "饥饿游戏3：嘲笑鸟(上)", "year": "2014", "type": "movie",
+				"intro": "嘲笑鸟", "cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2199467907.jpg",
+				"rating": map[string]any{"value": 6.3, "count": 205916},
+				"genres": []string{"动作", "科幻"},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(doubanServer.Close)
+
+	cat, err := catalog.Open(filepath.Join(t.TempDir(), "scrape-douban-search.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cat.Close() })
+	douban := NewDoubanClient()
+	douban.baseURL = doubanServer.URL + "/rexxar/api/v2"
+	douban.suggestURL = doubanServer.URL + "/suggest"
+	scraper := &Scraper{Catalog: cat, Douban: douban, MinScore: 0.6}
+
+	res := scraper.ScrapeVideo(context.Background(), catalog.EnhVideoSource{
+		VideoID: "hg:1", DriveID: "hg", FileName: "The.Hunger.Games.Mockingjay.Part.1.2014.1080p.BluRay.mkv",
+	})
+	if res.Status != "auto" || res.Title != "饥饿游戏3：嘲笑鸟(上)" {
+		t.Fatalf("english douban scrape result = %+v", res)
+	}
+	meta, err := cat.GetEnhMediaMeta(context.Background(), "hg:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.MediaType != "movie" || meta.Year != 2014 || meta.PosterPath == "" || meta.MatchStatus != "auto" {
+		t.Fatalf("english douban meta = %+v", meta)
+	}
+}

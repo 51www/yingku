@@ -100,7 +100,8 @@ export default function EnhManagePage() {
     try {
       const res = await scrapeEnhBatch(scope, 200);
       const prefix = scope === "all" ? "重新刮削完成" : "刮削完成";
-      setMessage(`${prefix}：匹配 ${res.matched} · 待确认 ${res.pending} · 失败 ${res.failed}`);
+      const suffix = res.total >= 200 ? "；单次最多 200 条，如仍有待整理请再点一次" : "";
+      setMessage(`${prefix}：匹配 ${res.matched} · 待确认 ${res.pending} · 失败 ${res.failed}${suffix}`);
       await loadPending();
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "刮削失败");

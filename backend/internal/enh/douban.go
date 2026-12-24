@@ -13,13 +13,14 @@ import (
 )
 
 type DoubanCandidate struct {
-	ID        string
-	Title     string
-	SubTitle  string
-	Year      string
-	Type      string
-	Episode   string
-	PosterURL string
+	ID         string
+	Title      string
+	SubTitle   string
+	Year       string
+	Type       string
+	Episode    string
+	PosterURL  string
+	SearchRank int // 1-based rank from Douban's full-text search; 0 for suggest results.
 }
 
 type DoubanSubject struct {
@@ -79,7 +80,57 @@ func (c *DoubanClient) get(ctx context.Context, endpoint, referer string) ([]byt
 	return body, nil
 }
 
-func (c *DoubanClient) Search(ctx context.Context, query string) ([]DoubanCandidate, error) {
+// searchSubjects uses Douban's full-text subjects search. Unlike the suggest
+// endpoint it understands English titles (returning the Chinese entry), reports
+// the real movie/tv type and ranks the best match first.
+func (c *DoubanClient) searchSubjects(ctx context.Context, query string) ([]DoubanCandidate, error) {
+	base := strings.TrimRight(c.baseURL, "/")
+	if base == "" {
+		base = "https://m.douban.com/rexxar/api/v2"
+	}
+	params := url.Values{}
+	params.Set("q", strings.TrimSpace(query))
+	body, err := c.get(ctx, base+"/search?"+params.Encode(), "https://m.douban.com/")
+	if err != nil {
+		return nil, err
+	}
+	var raw struct {
+		Subjects struct {
+			Items []struct {
+				TargetType string `json:"target_type"`
+				Target     struct {
+					ID       string `json:"id"`
+					Title    string `json:"title"`
+					Year     string `json:"year"`
+					CoverURL string `json:"cover_url"`
+				} `json:"target"`
+			} `json:"items"`
+		} `json:"subjects"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("douban: decode search: %w", err)
+	}
+	out := make([]DoubanCandidate, 0, len(raw.Subjects.Items))
+	for _, item := range raw.Subjects.Items {
+		if item.Target.ID == "" || strings.TrimSpace(item.Target.Title) == "" {
+			continue
+		}
+		kind := strings.ToLower(strings.TrimSpace(item.TargetType))
+		if kind != "" && kind != "movie" && kind != "tv" {
+			continue
+		}
+		if kind == "" {
+			kind = "movie"
+		}
+		out = append(out, DoubanCandidate{
+			ID: item.Target.ID, Title: item.Target.Title, Year: item.Target.Year, Type: kind,
+			PosterURL: item.Target.CoverURL, SearchRank: len(out) + 1,
+		})
+	}
+	return out, nil
+}
+
+func (c *DoubanClient) searchSuggest(ctx context.Context, query string) ([]DoubanCandidate, error) {
 	params := url.Values{}
 	params.Set("q", strings.TrimSpace(query))
 	suggestURL := c.suggestURL
@@ -111,6 +162,21 @@ func (c *DoubanClient) Search(ctx context.Context, query string) ([]DoubanCandid
 		out = append(out, DoubanCandidate{ID: item.ID, Title: item.Title, SubTitle: item.SubTitle, Year: item.Year, Type: item.Type, Episode: item.Episode, PosterURL: item.Img})
 	}
 	return out, nil
+}
+
+func (c *DoubanClient) Search(ctx context.Context, query string) ([]DoubanCandidate, error) {
+	items, searchErr := c.searchSubjects(ctx, query)
+	if len(items) > 0 {
+		return items, nil
+	}
+	items, err := c.searchSuggest(ctx, query)
+	if err != nil {
+		if searchErr != nil {
+			return nil, searchErr
+		}
+		return nil, err
+	}
+	return items, nil
 }
 
 func (c *DoubanClient) Subject(ctx context.Context, id string) (*DoubanSubject, error) {

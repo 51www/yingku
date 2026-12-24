@@ -120,7 +120,7 @@ export default function EnhWallPage() {
                 <Link className="enh-cw-card" key={item.videoId} to={`/wall/play/${encodeURIComponent(item.videoId)}`}>
                   <div className="enh-cw-card__thumb">
                     <EnhSmartImage
-                      sources={[item.backdropUrl, item.posterUrl, "/p/thumb/" + encodeURIComponent(item.videoId)]}
+                      sources={[item.backdropUrl, item.posterUrl]}
                       fallback={placeholderPoster}
                       alt=""
                     />
@@ -203,7 +203,7 @@ export default function EnhWallPage() {
                 <Link className="enh-card" key={item.videoId} to={href}>
                   <div className="enh-card__poster">
                     <EnhSmartImage
-                      sources={[item.posterUrl, item.thumbUrl, "/p/thumb/" + encodeURIComponent(item.videoId)]}
+                      sources={[item.posterUrl, item.thumbUrl]}
                       fallback={placeholderPoster}
                       alt=""
                     />

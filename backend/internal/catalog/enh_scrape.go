@@ -63,8 +63,11 @@ func (c *Catalog) EnhScrapeSources(ctx context.Context, scope, videoID string, l
 		rows, err = c.db.QueryContext(ctx, `
 			SELECT v.id, v.drive_id, COALESCE(v.file_name, ''), COALESCE(v.title, ''), COALESCE(v.dir_path, ''), COALESCE(v.published_at, 0)
 			  FROM videos v
+			  LEFT JOIN enh_media_meta m ON m.video_id = v.id
 			 WHERE COALESCE(v.hidden, 0) = 0
-			 ORDER BY v.published_at DESC LIMIT ?`, limit)
+			 ORDER BY CASE WHEN m.video_id IS NULL OR (m.locked = 0 AND m.match_status IN ('pending', 'failed')) THEN 0 ELSE 1 END,
+			          v.published_at DESC
+			 LIMIT ?`, limit)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("catalog: list enh scrape sources: %w", err)

@@ -58,6 +58,9 @@ func doubanQueries(parsed ParsedName) []string {
 		add(q + " 第" + ChineseNumeral(parsed.Season) + "季")
 	}
 	add(q)
+	if parsed.Year > 0 {
+		add(q + " " + strconv.Itoa(parsed.Year))
+	}
 	if cleaned := CleanAnimeTitle(q); cleaned != "" && cleaned != q {
 		add(cleaned)
 	}
@@ -129,6 +132,21 @@ func ScoreDoubanCandidate(parsed ParsedName, candidate DoubanCandidate) float64 
 		}
 	}
 	score := 0.62*similarity + 0.23*ys + 0.10*typeScore + seasonAdjust
+	// Douban's full-text search often returns the Chinese title for an English
+	// query, so title similarity is zero even for a correct top hit. Trust the
+	// search ranking when the text itself does not look alike.
+	if candidate.SearchRank > 0 && similarity < 0.2 {
+		switch candidate.SearchRank {
+		case 1:
+			score += 0.42
+		case 2:
+			score += 0.36
+		case 3:
+			score += 0.32
+		default:
+			score += 0.26
+		}
+	}
 	if score < 0 {
 		return 0
 	}

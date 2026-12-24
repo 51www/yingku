@@ -31,6 +31,7 @@ type EnhWallItem struct {
 	PublishedAt  int64
 	DirPath      string
 	Pending      bool
+	ThumbReady   bool
 	Genres       []string
 }
 
@@ -130,7 +131,8 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 		       COALESCE(m.vote_average, 0), COALESCE(m.year, 0),
 		       COALESCE(m.season, 0), COALESCE(m.episode, 0),
 		       COALESCE(m.match_status, 'pending'), COALESCE(m.match_score, 0),
-		       COALESCE(m.locked, 0), COALESCE(v.published_at, 0), COALESCE(m.genres, '[]')
+		       COALESCE(m.locked, 0), COALESCE(v.published_at, 0), COALESCE(m.genres, '[]'),
+		       CASE WHEN COALESCE(v.thumbnail_url, '') <> '' THEN 1 ELSE 0 END
 		  FROM videos v LEFT JOIN enh_media_meta m ON m.video_id = v.id
 		 WHERE `+strings.Join(where, " AND "), args...)
 	if err != nil {
@@ -140,14 +142,17 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 	for rows.Next() {
 		var r enhWallRow
 		var locked int
+		var thumbReady int
 		var genresJSON string
 		if err := rows.Scan(&r.VideoID, &r.VideoTitle, &r.FileName, &r.DriveID, &r.DirPath,
 			&r.MediaType, &r.TMDBID, &r.TitleCN, &r.TitleOrigRaw, &r.Overview, &r.PosterPath, &r.BackdropPath,
-			&r.VoteAverage, &r.Year, &r.Season, &r.Episode, &r.MatchStatus, &r.MatchScore, &locked, &r.PublishedAt, &genresJSON); err != nil {
+			&r.VoteAverage, &r.Year, &r.Season, &r.Episode, &r.MatchStatus, &r.MatchScore, &locked, &r.PublishedAt, &genresJSON,
+			&thumbReady); err != nil {
 			rows.Close()
 			return nil, 0, fmt.Errorf("catalog: scan enh wall rows: %w", err)
 		}
 		r.Locked = locked != 0
+		r.ThumbReady = thumbReady != 0
 		r.Pending = wallRowPending(r)
 		r.Genres = parseWallGenres(genresJSON)
 		allRows = append(allRows, r)
@@ -223,7 +228,7 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 				VoteAverage: r.VoteAverage, Year: r.Year, Season: r.Season, Episode: r.Episode,
 				EpisodeCount: 1, MatchStatus: r.MatchStatus, MatchScore: r.MatchScore,
 				Locked: r.Locked, PublishedAt: r.PublishedAt, DirPath: r.DirPath, Pending: r.Pending,
-				Genres: r.Genres,
+				ThumbReady: r.ThumbReady, Genres: r.Genres,
 			}
 			groups[key] = g
 			order = append(order, key)
@@ -267,6 +272,7 @@ func (c *Catalog) ListEnhWall(ctx context.Context, p EnhWallParams) ([]EnhWallIt
 				g.Locked = g.Locked || r.Locked
 				g.PublishedAt = r.PublishedAt
 				g.DirPath = r.DirPath
+				g.ThumbReady = r.ThumbReady
 			}
 		}
 	}

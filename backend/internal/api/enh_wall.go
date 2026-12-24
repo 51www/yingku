@@ -76,12 +76,16 @@ func (s *Server) handleEnhWall(w http.ResponseWriter, r *http.Request) {
 		if title == "" {
 			title = it.FileName
 		}
+		thumbURL := ""
+		if it.ThumbReady {
+			thumbURL = "/p/thumb/" + url.PathEscape(it.VideoID)
+		}
 		resp.Items = append(resp.Items, enhWallItemDTO{
 			VideoID: it.VideoID, Title: title, OriginalTitle: it.TitleCN,
 			Year: it.Year, MediaType: it.MediaType, TMDBID: it.TMDBID, Overview: it.Overview,
 			PosterURL:   enhImageURL(values, "w500", it.PosterPath),
 			BackdropURL: enhImageURL(values, "w1280", it.BackdropPath),
-			ThumbURL:    "/p/thumb/" + url.PathEscape(it.VideoID),
+			ThumbURL:    thumbURL,
 			VoteAverage: it.VoteAverage, Season: it.Season, Episode: it.Episode, EpisodeCount: it.EpisodeCount,
 			MatchStatus: it.MatchStatus, MatchScore: it.MatchScore, Locked: it.Locked,
 			FileName: it.FileName, PublishedAt: it.PublishedAt,
