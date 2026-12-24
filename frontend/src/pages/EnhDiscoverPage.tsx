@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { fetchEnhDiscover, type EnhDiscoverItem } from "@/lib/enhApi";
 import placeholderPoster from "@/assets/placeholder-poster.svg";
@@ -20,22 +20,60 @@ export default function EnhDiscoverPage() {
   const [items, setItems] = useState<EnhDiscoverItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
   const [error, setError] = useState("");
+  const requestSeq = useRef(0);
 
   useEffect(() => {
+    const seq = ++requestSeq.current;
     let active = true;
     setLoading(true);
+    setLoadingMore(false);
+    setExhausted(false);
     setError("");
-    fetchEnhDiscover(category)
+    setItems([]);
+    setTotal(0);
+    fetchEnhDiscover(category, 0)
       .then((res) => {
-        if (!active) return;
+        if (!active || seq !== requestSeq.current) return;
         setItems(res.items);
         setTotal(res.total);
+        if (res.items.length === 0) setExhausted(true);
       })
-      .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "加载失败"); })
-      .finally(() => { if (active) setLoading(false); });
+      .catch((err: unknown) => {
+        if (active && seq === requestSeq.current) setError(err instanceof Error ? err.message : "加载失败");
+      })
+      .finally(() => { if (active && seq === requestSeq.current) setLoading(false); });
     return () => { active = false; };
   }, [category]);
+
+  async function loadMore() {
+    if (loading || loadingMore || exhausted || items.length >= total) return;
+    const seq = requestSeq.current;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const res = await fetchEnhDiscover(category, items.length);
+      if (seq !== requestSeq.current) return;
+      if (res.items.length === 0) {
+        setExhausted(true);
+        return;
+      }
+      setItems((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        return [...prev, ...res.items.filter((item) => !seen.has(item.id))];
+      });
+      setTotal(res.total);
+      if (res.items.length < 20) setExhausted(true);
+    } catch (err: unknown) {
+      if (seq === requestSeq.current) setError(err instanceof Error ? err.message : "加载更多失败");
+    } finally {
+      if (seq === requestSeq.current) setLoadingMore(false);
+    }
+  }
+
+  const canLoadMore = !exhausted && items.length > 0 && items.length < total;
 
   return (
     <div className="enh-page">
@@ -61,7 +99,7 @@ export default function EnhDiscoverPage() {
           <div className="enh-empty"><strong>暂无榜单数据</strong></div>
         ) : (
           <>
-            <div className="enh-search-count">共 {total} 条</div>
+            <div className="enh-search-count">已加载 {items.length} / 共 {total} 条</div>
             <div className="enh-disc-grid">
               {items.map((item) => (
                 <div className="enh-disc-card" key={item.id}>
@@ -77,6 +115,15 @@ export default function EnhDiscoverPage() {
                   </div>
                 </div>
               ))}
+            </div>
+            <div className="enh-more">
+              {canLoadMore ? (
+                <button type="button" className="enh-btn enh-btn--ghost" disabled={loadingMore} onClick={() => void loadMore()}>
+                  {loadingMore ? "正在加载…" : "加载更多"}
+                </button>
+              ) : (
+                <span className="enh-disc-end">已显示全部 {items.length} 条</span>
+              )}
             </div>
           </>
         )}
