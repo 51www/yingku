@@ -269,8 +269,14 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
 
   const seekTo = (next: number) => {
     const player = artRef.current;
-    if (!player || !Number.isFinite(player.duration) || player.duration <= 0) return;
-    player.currentTime = Math.max(0, Math.min(player.duration, next));
+    if (!player) return;
+    const video = player.video;
+    const total = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : player.duration;
+    if (!Number.isFinite(total) || total <= 0) return;
+    const target = Math.max(0, Math.min(total, next));
+    video.currentTime = target;
+    setTime(target);
+    pushIdle();
   };
 
   const setVolumeTo = (next: number) => {
@@ -282,6 +288,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
     if (clamped > 0 && video.muted) video.muted = false;
     setVolume(clamped);
     setMuted(clamped === 0 ? video.muted : false);
+    pushIdle();
   };
 
   const adjustVolume = (delta: number) => {
