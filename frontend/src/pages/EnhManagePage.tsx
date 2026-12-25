@@ -8,13 +8,11 @@ import {
   updateEnhSettings,
   type EnhDoubanCandidate,
   type EnhPendingItem,
-  type EnhSettings,
 } from "@/lib/enhApi";
 import "@/styles/enh-wall.css";
 
 export default function EnhManagePage() {
   const [pending, setPending] = useState<EnhPendingItem[]>([]);
-  const [settings, setSettings] = useState<EnhSettings | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState<EnhPendingItem | null>(null);
@@ -22,8 +20,6 @@ export default function EnhManagePage() {
   const [searchYear, setSearchYear] = useState("");
   const [searchType, setSearchType] = useState("all");
   const [candidates, setCandidates] = useState<EnhDoubanCandidate[]>([]);
-  const [logvarUrl, setLogvarUrl] = useState("");
-  const [logvarToken, setLogvarToken] = useState("");
   const [pansouUrl, setPansouUrl] = useState("");
   const [pansouSharecode, setPansouSharecode] = useState("");
   const [pansouTargetDir, setPansouTargetDir] = useState("影库资源");
@@ -40,8 +36,6 @@ export default function EnhManagePage() {
     void loadPending();
     fetchEnhSettings()
       .then((data) => {
-        setSettings(data);
-        setLogvarUrl(data.logvarBaseUrl);
         setPansouUrl(data.pansouBaseUrl || "");
         setPansouSharecode(data.pansouSharecode || "");
         setPansouTargetDir(data.pansouTargetDir || "影库资源");
@@ -113,16 +107,11 @@ export default function EnhManagePage() {
   async function saveSettings() {
     setBusy(true);
     try {
-      const payload: Partial<EnhSettings> = {
-        logvarBaseUrl: logvarUrl.trim(),
+      await updateEnhSettings({
         pansouBaseUrl: pansouUrl.trim(),
         pansouSharecode: pansouSharecode.trim(),
         pansouTargetDir: pansouTargetDir.trim() || "影库资源",
-      };
-      if (logvarToken.trim()) payload.logvarToken = logvarToken.trim();
-      const updated = await updateEnhSettings(payload);
-      setSettings(updated);
-      setLogvarToken("");
+      });
       setMessage("设置已保存");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "保存失败");
@@ -174,30 +163,7 @@ export default function EnhManagePage() {
 
           <aside>
             <section className="enh-panel">
-              <h2>刮削与弹幕</h2>
-              <div className="enh-field">
-                <span>元数据刮削</span>
-                <div className="enh-pending__meta">使用豆瓣，无需配置 TMDB</div>
-              </div>
-              <label className="enh-field">
-                <span>LogVar 地址</span>
-                <input
-                  className="enh-input"
-                  placeholder="https://..."
-                  value={logvarUrl}
-                  onChange={(event) => setLogvarUrl(event.target.value)}
-                />
-              </label>
-              <label className="enh-field">
-                <span>LogVar Token {settings?.logvarTokenSet ? "（已设置）" : ""}</span>
-                <input
-                  type="password"
-                  className="enh-input"
-                  placeholder={settings?.logvarTokenSet ? "留空保持不变" : "Token"}
-                  value={logvarToken}
-                  onChange={(event) => setLogvarToken(event.target.value)}
-                />
-              </label>
+              <h2>找资源设置</h2>
               <div className="enh-field"><span>PanSou 地址</span><input className="enh-input" placeholder="https://pansou.example.com" value={pansouUrl} onChange={(event) => setPansouUrl(event.target.value)} /></div>
               <div className="enh-field"><span>PanSou Sharecode</span><input className="enh-input" placeholder="sharecode" value={pansouSharecode} onChange={(event) => setPansouSharecode(event.target.value)} /></div>
               <div className="enh-field"><span>转存目标目录</span><input className="enh-input" placeholder="影库资源" value={pansouTargetDir} onChange={(event) => setPansouTargetDir(event.target.value)} /></div>

@@ -9,7 +9,7 @@ import (
 // ParsedName is the structured result of cleaning a video file name before
 // searching TMDB.
 type ParsedName struct {
-	// Query is the cleaned search term passed to TMDB.
+	// Query is the cleaned search term passed to metadata providers.
 	Query string
 	// Year is the detected release year, or 0 when absent.
 	Year int
@@ -22,6 +22,7 @@ type ParsedName struct {
 
 var (
 	reEpisodeSxxExx  = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,3})(?:[^a-z0-9]|$)`)
+	reEpisodeX       = regexp.MustCompile(`(?i)(?:^|[\s._-])(\d{1,2})x(\d{1,3})(?:[\s._-]|$)`)
 	reEpisodeCN      = regexp.MustCompile(`第\s*(\d{1,3})\s*[集话話]`)
 	reEpisodeEP      = regexp.MustCompile(`(?i)(?:^|[\s._-])ep?(\d{1,3})(?:[\s._-]|$)`)
 	reSeasonCN       = regexp.MustCompile(`第\s*([0-9一二三四五六七八九十两]+)\s*季`)
@@ -32,8 +33,9 @@ var (
 	reYear           = regexp.MustCompile(`(?:^|[^0-9])((?:19|20)\d{2})(?:[^0-9]|$)`)
 	reTechTag        = regexp.MustCompile(`(?i)(?:2160p|1440p|1080p|720p|4k|8k|hdr|web-dl|webrip|bluray|blu-ray|remux|x264|x265|h\.?264|h\.?265|hevc|10bit)`)
 	reReleaseGroup   = regexp.MustCompile(`-[A-Za-z0-9@]+$`)
+	reUrlToken       = regexp.MustCompile(`(?i)(?:https?://\S+|(?:www\.)?[a-z0-9-]+\.(?:com|cn|net|org|tv|cc|me|vip|top|xyz)(?:/\S*)?)`)
 	rePunctuation    = regexp.MustCompile(`[\-_,.;!?()\[\]{}"]+`)
-	reNoiseToken     = regexp.MustCompile(`(?i)^(?:2160p|1440p|1080p|720p|480p|4k|8k|hdr10\+|hdr10|hdr|dv|dovi|web-dl|webrip|web-rip|bluray|blu-ray|bdrip|remux|x264|x265|h264|h265|h\.264|h\.265|hevc|avc|av1|10bit|8bit|60fps|120fps|aac|ac3|eac3|ddp?\d*(?:\.\d+)?|dts|dts-hd|truehd|atmos|flac|mp3|chs|cht|gb|big5|简繁|中字|国粤|国语|粤语|双语|无删减|中英字幕|中文字幕|内封|内嵌|subbed|dubbed|proper|repack|extended|unrated|internal|web|dl|hd|fullhd|uhd)$`)
+	reNoiseToken     = regexp.MustCompile(`(?i)^(?:2160p|1440p|1080p|720p|480p|4k|8k|hdr10\+|hdr10|hdr|mu?hd|uhd|dv|dovi|web-dl|webrip|web-rip|bluray|blu-ray|bdrip|remux|x264|x265|h264|h265|h\.264|h\.265|hevc|avc|av1|10bit|8bit|60fps|120fps|aac|ac3|eac3|ddp?\d*(?:\.\d+)?|dts|dts-hd|truehd|atmos|flac|mp3|2audio|8audio|dual|multi|chs|cht|gb|big5|简繁|中字|国粤|国语|粤语|双语|无删减|中英字幕|中文字幕|内封|内嵌|subbed|dubbed|proper|repack|extended|unrated|internal|web|dl|hd|fullhd|uhd)$`)
 )
 
 // ParseFileName extracts the search query, year and season/episode hints from a
@@ -54,6 +56,10 @@ func ParseFileName(fileName string) ParsedName {
 
 	out := ParsedName{}
 	if m := reEpisodeSxxExx.FindStringSubmatch(name); m != nil {
+		out.Season, _ = strconv.Atoi(m[1])
+		out.Episode, _ = strconv.Atoi(m[2])
+		out.IsTV = true
+	} else if m := reEpisodeX.FindStringSubmatch(name); m != nil {
 		out.Season, _ = strconv.Atoi(m[1])
 		out.Episode, _ = strconv.Atoi(m[2])
 		out.IsTV = true
@@ -105,6 +111,7 @@ func ParseFileName(fileName string) ParsedName {
 	}
 
 	work := reBrackets.ReplaceAllString(name, " ")
+	work = reUrlToken.ReplaceAllString(work, " ")
 	work = strings.NewReplacer("_", " ", ".", " ").Replace(work)
 	fields := strings.Fields(work)
 	kept := make([]string, 0, len(fields))
@@ -113,7 +120,7 @@ func ParseFileName(fileName string) ParsedName {
 		if trimmed == "" {
 			continue
 		}
-		if strings.HasPrefix(field, "-") {
+		if strings.HasPrefix(field, "-") || strings.Contains(trimmed, "@") {
 			continue
 		}
 		if reNoiseToken.MatchString(trimmed) {

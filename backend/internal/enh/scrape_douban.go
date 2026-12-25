@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math"
 	"net"
 	"net/url"
 	"regexp"
@@ -36,11 +35,19 @@ func stripDoubanSeasonSuffix(title string) string {
 	return clean
 }
 
-func doubanQueries(parsed ParsedName) []string {
-	q := strings.TrimSpace(parsed.Query)
-	if q == "" {
-		return nil
+func stripLeadingArticle(value string) string {
+	value = strings.TrimSpace(value)
+	lower := strings.ToLower(value)
+	for _, article := range []string{"the ", "a ", "an "} {
+		if strings.HasPrefix(lower, article) && len(value) > len(article) {
+			return strings.TrimSpace(value[len(article):])
+		}
 	}
+	return value
+}
+
+func doubanTitleVariants(q string) []string {
+	q = strings.TrimSpace(q)
 	out := []string{}
 	add := func(v string) {
 		v = strings.TrimSpace(v)
@@ -54,20 +61,99 @@ func doubanQueries(parsed ParsedName) []string {
 		}
 		out = append(out, v)
 	}
-	if parsed.Season > 0 {
-		add(q + " 第" + ChineseNumeral(parsed.Season) + "季")
-	}
 	add(q)
-	if parsed.Year > 0 {
-		add(q + " " + strconv.Itoa(parsed.Year))
-	}
-	if cleaned := CleanAnimeTitle(q); cleaned != "" && cleaned != q {
+	if cleaned := CleanAnimeTitle(q); cleaned != "" {
 		add(cleaned)
 	}
-	if base := stripDoubanSeasonSuffix(q); base != "" && base != q {
+	if base := stripDoubanSeasonSuffix(q); base != "" {
 		add(base)
 	}
+	if stripped := stripLeadingArticle(q); stripped != "" {
+		add(stripped)
+	}
+	for _, sep := range []string{"：", ":", " - ", " – "} {
+		if before, _, ok := strings.Cut(q, sep); ok {
+			before = strings.TrimSpace(before)
+			if len([]rune(before)) >= 2 {
+				add(before)
+				add(stripLeadingArticle(before))
+			}
+		}
+	}
 	return out
+}
+
+func doubanAltTitles(src catalog.EnhVideoSource, parsed ParsedName) []string {
+	title, _, _ := ShowTitleFromDir(src.DirPath)
+	title = strings.TrimSpace(title)
+	if title == "" || isGenericShowDir(title) || strings.EqualFold(title, parsed.Query) {
+		return nil
+	}
+	return []string{title}
+}
+
+func doubanQueries(parsed ParsedName, altTitles ...string) []string {
+	titles := []string{}
+	if strings.TrimSpace(parsed.Query) != "" {
+		titles = append(titles, strings.TrimSpace(parsed.Query))
+	}
+	titles = append(titles, altTitles...)
+	out := []string{}
+	add := func(v string) {
+		v = strings.TrimSpace(v)
+		if v == "" || len(out) >= 12 {
+			return
+		}
+		for _, existing := range out {
+			if strings.EqualFold(existing, v) {
+				return
+			}
+		}
+		out = append(out, v)
+	}
+	season := ""
+	if parsed.Season > 0 {
+		season = " 第" + ChineseNumeral(parsed.Season) + "季"
+	}
+	year := ""
+	if parsed.Year > 0 {
+		year = " " + strconv.Itoa(parsed.Year)
+	}
+	for _, title := range titles {
+		variants := doubanTitleVariants(title)
+		if season != "" {
+			for _, v := range variants {
+				add(v + season)
+			}
+		}
+		for _, v := range variants {
+			if year != "" {
+				add(v + year)
+			}
+		}
+		for _, v := range variants {
+			add(v)
+		}
+	}
+	return out
+}
+
+func doubanTitleSimilarity(parsed ParsedName, title string) float64 {
+	best := 0.0
+	for _, query := range []string{parsed.Query} {
+		variants := doubanTitleVariants(query)
+		for _, variant := range variants {
+			if s := TitleSimilarity(variant, title); s > best {
+				best = s
+			}
+			if stripped := stripDoubanSeasonSuffix(title); stripped != "" && stripped != title {
+				if s := TitleSimilarity(variant, stripped); s > best {
+					best = s
+				}
+			}
+		}
+	}
+	return best
 }
 
 func doubanYear(value string) int {
@@ -109,10 +195,11 @@ func ScoreDoubanCandidate(parsed ParsedName, candidate DoubanCandidate) float64 
 	if title == "" {
 		return 0
 	}
-	similarity := math.Max(TitleSimilarity(parsed.Query, title), TitleSimilarity(parsed.Query, stripDoubanSeasonSuffix(title)))
+	similarity := doubanTitleSimilarity(parsed, title)
 	if sub := strings.TrimSpace(candidate.SubTitle); sub != "" {
-		similarity = math.Max(similarity, TitleSimilarity(parsed.Query, sub))
-		similarity = math.Max(similarity, TitleSimilarity(parsed.Query, stripDoubanSeasonSuffix(sub)))
+		if s := doubanTitleSimilarity(parsed, sub); s > similarity {
+			similarity = s
+		}
 	}
 	year := doubanYear(candidate.Year)
 	ys := yearScore(parsed.Year, year)
@@ -134,17 +221,29 @@ func ScoreDoubanCandidate(parsed ParsedName, candidate DoubanCandidate) float64 
 	score := 0.62*similarity + 0.23*ys + 0.10*typeScore + seasonAdjust
 	// Douban's full-text search often returns the Chinese title for an English
 	// query, so title similarity is zero even for a correct top hit. Trust the
-	// search ranking when the text itself does not look alike.
-	if candidate.SearchRank > 0 && similarity < 0.2 {
-		switch candidate.SearchRank {
-		case 1:
-			score += 0.42
-		case 2:
-			score += 0.36
-		case 3:
-			score += 0.32
-		default:
-			score += 0.26
+	// search ranking when the text itself does not look alike, and give a
+	// smaller boost to partially similar top hits.
+	if candidate.SearchRank > 0 {
+		if similarity < 0.2 {
+			switch candidate.SearchRank {
+			case 1:
+				score += 0.45
+			case 2:
+				score += 0.39
+			case 3:
+				score += 0.34
+			default:
+				score += 0.28
+			}
+		} else if similarity < 0.6 {
+			switch candidate.SearchRank {
+			case 1:
+				score += 0.12
+			case 2:
+				score += 0.08
+			default:
+				score += 0.05
+			}
 		}
 	}
 	if score < 0 {
@@ -377,36 +476,34 @@ func (s *Scraper) scrapeWithDouban(ctx context.Context, src catalog.EnhVideoSour
 	if !s.doubanAllowed() {
 		return nil, nil
 	}
-	var candidates []DoubanCandidate
-	for _, query := range doubanQueries(parsed) {
+	var best DoubanCandidate
+	bestScore := 0.0
+	matched := false
+	for _, query := range doubanQueries(parsed, doubanAltTitles(src, parsed)...) {
+		var items []DoubanCandidate
 		if cached, ok := s.doubanSearchCache.Load(query); ok {
-			if items, ok := cached.([]DoubanCandidate); ok {
-				if len(items) > 0 {
-					candidates = items
-					break
+			items, _ = cached.([]DoubanCandidate)
+		} else {
+			fetched, err := s.Douban.Search(ctx, query)
+			if err != nil {
+				if isNetworkLookupErr(err) {
+					s.noteDoubanFailure()
+					return nil, nil
 				}
 				continue
 			}
+			s.doubanSearchCache.Store(query, fetched)
+			items = fetched
 		}
-		items, err := s.Douban.Search(ctx, query)
-		if err != nil {
-			if isNetworkLookupErr(err) {
-				s.noteDoubanFailure()
-				return nil, nil
-			}
+		if len(items) == 0 {
 			continue
 		}
-		if len(items) > 0 {
-			s.doubanSearchCache.Store(query, items)
-			candidates = items
+		candidate, score, ok := BestDoubanCandidate(parsed, items)
+		if ok && (!matched || score > bestScore) {
+			best, bestScore, matched = candidate, score, true
 			break
 		}
-		s.doubanSearchCache.Store(query, []DoubanCandidate{})
 	}
-	if len(candidates) == 0 {
-		return nil, nil
-	}
-	best, score, matched := BestDoubanCandidate(parsed, candidates)
 	if !matched {
 		return nil, nil
 	}
@@ -422,9 +519,19 @@ func (s *Scraper) scrapeWithDouban(ctx context.Context, src catalog.EnhVideoSour
 			if err != nil && isNetworkLookupErr(err) {
 				s.noteDoubanFailure()
 			}
-			return nil, nil
+			// The search result already carries title/year/type/cover; keep the
+			// cover visible even if the detail endpoint is temporarily blocked.
+			if strings.TrimSpace(best.Title) == "" || strings.TrimSpace(best.PosterURL) == "" {
+				return nil, nil
+			}
+			fetched = &DoubanSubject{
+				ID: best.ID, Title: best.Title, Year: best.Year, Type: best.Type,
+				PosterURL: best.PosterURL,
+				IsTV:      strings.EqualFold(strings.TrimSpace(best.Type), "tv") || strings.TrimSpace(best.Episode) != "",
+			}
+		} else {
+			s.noteDoubanSuccess()
 		}
-		s.noteDoubanSuccess()
 		if strings.TrimSpace(fetched.Title) == "" {
 			fetched.Title = best.Title
 		}
@@ -443,7 +550,7 @@ func (s *Scraper) scrapeWithDouban(ctx context.Context, src catalog.EnhVideoSour
 		s.doubanSubjectCache.Store(best.ID, fetched)
 		subject = fetched
 	}
-	meta := DoubanMetaFromSubject(src, parsed, subject, score)
+	meta := DoubanMetaFromSubject(src, parsed, subject, bestScore)
 	if tryTMDB {
 		s.enrichFromTMDBByAlias(ctx, meta, parsed, subject)
 	}
