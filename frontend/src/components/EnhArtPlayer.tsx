@@ -43,6 +43,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(0.85);
   const [idle, setIdle] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState("");
@@ -126,6 +127,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
         setTime(video.currentTime || 0);
         setDuration(Number.isFinite(video.duration) ? video.duration : 0);
         setMuted(video.muted);
+        setVolume(video.volume);
       };
       video.addEventListener("loadedmetadata", sync);
       video.addEventListener("timeupdate", sync);
@@ -153,7 +155,7 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
       }
       artRef.current = null;
     };
-  }, [src, poster, title]);
+  }, [src]);
 
   useEffect(() => {
     if (art && !playing) {
@@ -271,6 +273,38 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
     player.currentTime = Math.max(0, Math.min(player.duration, next));
   };
 
+  const setVolumeTo = (next: number) => {
+    const player = artRef.current;
+    if (!player) return;
+    const video = player.video;
+    const clamped = Math.max(0, Math.min(1, Math.round(next * 100) / 100));
+    video.volume = clamped;
+    if (clamped > 0 && video.muted) video.muted = false;
+    setVolume(clamped);
+    setMuted(clamped === 0 ? video.muted : false);
+  };
+
+  const adjustVolume = (delta: number) => {
+    const player = artRef.current;
+    if (!player) return;
+    setVolumeTo(player.video.volume + delta);
+  };
+
+  const toggleMute = () => {
+    const player = artRef.current;
+    if (!player) return;
+    const video = player.video;
+    if (video.muted || video.volume === 0) {
+      if (video.volume === 0) video.volume = 0.5;
+      video.muted = false;
+      setMuted(false);
+      setVolume(video.volume);
+    } else {
+      video.muted = true;
+      setMuted(true);
+    }
+  };
+
   const onProgressClick = (event: React.MouseEvent<HTMLDivElement>) => {
     const bar = barRef.current;
     if (!bar) return;
@@ -292,6 +326,55 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
     if (target && target.closest("button, input, select, textarea, a, .enh-dm-panel, .enh-player-panel, .enh-art-controls")) return;
     toggle();
   };
+
+  useEffect(() => {
+    if (!art) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      const key = event.key;
+      if (key === " " || event.code === "Space") {
+        if (target && target.closest("button, a")) return;
+        event.preventDefault();
+        toggle();
+        return;
+      }
+      if (key === "ArrowLeft") {
+        event.preventDefault();
+        const video = artRef.current?.video;
+        if (video) seekTo(video.currentTime - 5);
+        return;
+      }
+      if (key === "ArrowRight") {
+        event.preventDefault();
+        const video = artRef.current?.video;
+        if (video) seekTo(video.currentTime + 5);
+        return;
+      }
+      if (key === "ArrowUp") {
+        event.preventDefault();
+        adjustVolume(0.05);
+        return;
+      }
+      if (key === "ArrowDown") {
+        event.preventDefault();
+        adjustVolume(-0.05);
+        return;
+      }
+      if (key === "f" || key === "F") {
+        event.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+      if (key === "m" || key === "M") {
+        event.preventDefault();
+        toggleMute();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [art]);
 
   const runSubtitleSearch = async () => {
     if (!videoId || !subQuery.trim()) return;
@@ -419,9 +502,21 @@ export function EnhArtPlayer({ src, poster, title, videoId, subtitles, nextVideo
             <button type="button" onClick={toggle} aria-label={playing ? "暂停" : "播放"}>
               {playing ? <Pause size={20} /> : <Play size={20} />}
             </button>
-            <button type="button" onClick={() => { if (art) { art.video.muted = !art.video.muted; setMuted(art.video.muted); } }} aria-label={muted ? "取消静音" : "静音"}>
-              {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+            <button type="button" onClick={toggleMute} aria-label={muted || volume <= 0 ? "取消静音" : "静音"}>
+              {muted || volume <= 0 ? <VolumeX size={19} /> : <Volume2 size={19} />}
             </button>
+            <div className="enh-art-volume">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round((muted ? 0 : volume) * 100)}
+                onChange={(event) => setVolumeTo(Number(event.target.value) / 100)}
+                aria-label="音量"
+                title={`音量 ${Math.round((muted ? 0 : volume) * 100)}%`}
+              />
+            </div>
             <span className="enh-art-time">{formatClock(time)} / {formatClock(duration)}</span>
             <span className="enh-art-spacer" />
             <button type="button" className="enh-tool-text" onClick={() => window.dispatchEvent(new CustomEvent("enh:dm-toggle"))}>弹幕</button>

@@ -507,9 +507,11 @@
 .enh-art-row button { width: 40px; height: 40px; border-radius: 12px; border: 0; background: transparent; color: rgba(255,255,255,.88); display: grid; place-items: center; cursor: pointer; }
 
 .enh-art-time { margin-left: 6px; font-size: 12.5px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
+.enh-art-volume { display: flex; align-items: center; height: 40px; padding: 0 4px; }
+.enh-art-volume input[type="range"] { width: 76px; height: 4px; accent-color: #fff; cursor: pointer; }
 .enh-art-spacer { flex: 1; }
 .enh-art-title { font-size: 12.5px; color: rgba(255,255,255,.65); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42vw; }
-@media (max-width: 720px) { .enh-art-controls { padding: 44px 12px 10px; } .enh-art-title { display: none; } .enh-art-bigplay { width: 64px; height: 64px; } }
+@media (max-width: 720px) { .enh-art-controls { padding: 44px 12px 10px; } .enh-art-title { display: none; } .enh-art-bigplay { width: 64px; height: 64px; } .enh-art-volume input[type="range"] { width: 54px; } }
 .enh-tv-hero { display: flex; align-items: flex-end; gap: 24px; }
 .enh-tv-poster { width: 190px; flex: none; aspect-ratio: 2 / 3; border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border-default); box-shadow: 0 20px 50px rgba(0,0,0,.55); background: var(--bg-surface); }
 .enh-tv-poster img { width: 100%; height: 100%; object-fit: cover; }

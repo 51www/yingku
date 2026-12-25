@@ -4,6 +4,7 @@ import { fetchEnhMedia, putEnhProgress, putEnhSkip, saveEnhProgressBeacon, type 
 type ArtLike = { video: HTMLVideoElement };
 
 export function EnhPlayerOverlay({ videoId, art }: { videoId?: string; art: ArtLike | null }) {
+  const mediaEl = art?.video ?? null;
   const [detail, setDetail] = useState<EnhMediaDetail | null>(null);
   const [introEnd, setIntroEnd] = useState(0);
   const [outroStart, setOutroStart] = useState(0);
@@ -57,8 +58,8 @@ export function EnhPlayerOverlay({ videoId, art }: { videoId?: string; art: ArtL
   }, [videoId]);
 
   useEffect(() => {
-    if (!videoId || !art?.video) return;
-    const video = art.video;
+    if (!videoId || !mediaEl) return;
+    const video = mediaEl;
     restoredRef.current = false;
     lastSavedRef.current = 0;
     skippedRef.current = false;
@@ -139,7 +140,7 @@ export function EnhPlayerOverlay({ videoId, art }: { videoId?: string; art: ArtL
       window.removeEventListener("pagehide", onPageHide);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [videoId, art]);
+  }, [videoId, mediaEl]);
 
   if (!videoId) return null;
   const video = art?.video;
